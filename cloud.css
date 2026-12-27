@@ -4,7 +4,7 @@ body.locked > :not(#cloud-login) {display:none!important}
 }
 #cloud-login form {
   width:min(392px,100%);min-width:0;background:white;box-shadow:0 6px 24px #172f470b;
-  border:1px solid var(--line);border-radius:16px;padding:clamp(20px,5vw,30px);
+  border:1px solid var(--line);border-radius:12px;padding:clamp(20px,5vw,30px);
 }
 #cloud-login .brand {margin:0 0 25px}
 #cloud-login label {display:block;font-weight:600;margin-bottom:7px;font-size:13px}
@@ -14,7 +14,7 @@ body.locked > :not(#cloud-login) {display:none!important}
 #cloud-login input {
   border:1px solid #cdd7db;padding:8px 11px;font-size:16px;
 }
-#cloud-login input::placeholder {font-size:14px;color:#77818c}
+#cloud-login input::placeholder {font-size:14px;color:var(--muted)}
 #cloud-login button {color:#fff;font-weight:600;background:var(--deep);margin-top:13px}
 #cloud-login button:hover {background:#206154}
 #cloud-login button:disabled {opacity:.65;cursor:progress}
@@ -24,15 +24,31 @@ body.locked > :not(#cloud-login) {display:none!important}
 .login-help {margin-top:20px;border-top:1px solid var(--line);padding-top:17px}
 .login-help a {color:#12624f;font-size:13px;font-weight:600}
 .login-help strong {font-weight:550;color:#354657}
-.cloud-tools {display:flex;align-items:center;gap:8px;color:#51616d;font-size:12px}
-.cloud-tools button {border-radius:6px;min-height:31px;padding:4px 6px}
-.cloud-tools button:hover {background:#f2f5f6}
-#cloud-state::before {content:'';width:7px;height:7px;border-radius:50%;background:#27916e}
-#cloud-state[data-kind=conflicts]::before {background:#c04451}
+.cloud-tools {display:flex;align-items:center;gap:4px;color:var(--muted);font-size:12.5px}
+.cloud-tools button {border-radius:6px;min-height:36px;padding:4px 8px;gap:6px}
+.cloud-tools button:hover {background:var(--hover);color:var(--ink)}
+#cloud-state [data-icon=saved] {color:#116c53}
 #cloud-state[data-kind=conflicts] {color:#a73540}
-#cloud-out {color:#5a6876}
-@media(max-width:1010px) {
-  .top {flex-wrap:wrap}
-  .cloud-tools {width:100%;order:5;justify-content:space-between}
-  .cloud-tools button {padding:0;min-height:23px}
+#cloud-state[data-kind=conflicts] [data-icon=saved],
+#cloud-state:not([data-kind=conflicts]) [data-icon=warning],
+#cloud-out [data-icon] {display:none}
+@media(max-width:980px) {
+  .cloud-tools {gap:0}
+  .cloud-tools button {width:36px;padding:0}
+  .cloud-label {display:none}
+  #cloud-out [data-icon] {display:inline-flex}
+  .cloud-tools svg {width:18px;height:18px}
+}
+@media(max-width:810px) {
+  .top {gap:6px}
+  .search {width:205px}
+}
+@media(max-width:705px) {
+  .top {gap:8px}
+  .search {width:calc(100% - 46px)}
+}
+@media(max-width:409px) {
+  #view button {width:36px;min-height:32px}
+  #view button span:last-child {display:none}
+  #view button [data-icon] {display:inline-flex}
 }

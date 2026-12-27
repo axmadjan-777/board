@@ -6,12 +6,14 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f5f4">
   <title>Вакансии</title>
-  <link rel="stylesheet" href="./board.css?v=cards3">
-  <link rel="stylesheet" href="./cloud.css">
-  <script type="module" src="./app.js?v=cards3"></script>
+  <link rel="stylesheet" href="./board.css?v=aea51e0b32a2">
+  <link rel="stylesheet" href="./cloud.css?v=aea51e0b32a2">
+  <script type="module" src="./app.js?v=aea51e0b32a2"></script>
 </head>
 <body class="locked">
+  <a class="skip" href="#vacancies">К вакансиям</a>
   <header>
     <div class="top">
       <div class="brand">
@@ -23,22 +25,22 @@
         </svg>
         <h1>Вакансии</h1>
       </div>
-      <div id="view" aria-label="Вид">
-        <button data-view="board"><span data-icon="board"></span>Доска</button>
-        <button data-view="list"><span data-icon="list"></span>Список</button>
+      <div id="view" role="group" aria-label="Вид">
+        <button data-view="board" aria-label="Доска" title="Доска"><span data-icon="board"></span><span>Доска</span></button>
+        <button data-view="list" aria-label="Список" title="Список"><span data-icon="list"></span><span>Список</span></button>
       </div>
       <div class="spacer"></div>
       <label class="search">
         <span data-icon="search"></span>
-        <input id="search" type="search" placeholder="Компания, роль, контакт" autocomplete="off" aria-label="Поиск по вакансиям и контактам">
-        <kbd>/</kbd>
+        <input id="search" name="search" type="search" placeholder="Компания, роль, контакт…" autocomplete="off" spellcheck="false" aria-label="Поиск по вакансиям и контактам" aria-keyshortcuts="/">
+        <kbd aria-hidden="true">/</kbd>
       </label>
       <button id="refresh" class="square" title="Обновить из GitHub" aria-label="Обновить из GitHub"><span data-icon="refresh"></span></button>
     </div>
     <div class="filters">
-      <div id="scopes"></div>
+      <div id="scopes" role="group" aria-label="Группы вакансий"></div>
       <div class="tools">
-        <button id="clear" hidden>Сбросить</button>
+        <button id="clear" hidden title="Сбросить фильтры" aria-label="Сбросить фильтры"><span data-icon="close"></span><span>Сбросить</span></button>
         <label class="choice" title="Отобрать по статусу вакансии">
           <span data-icon="filter"></span><span class="value">Статус</span><span data-icon="chevron"></span>
           <select id="stage" aria-label="Статус вакансии"><option value="">Все статусы</option></select>
@@ -70,14 +72,15 @@
     </div>
   </header>
   <div id="error" role="alert" hidden></div>
-  <main aria-label="Вакансии"><p class="empty">Загрузка…</p></main>
+  <div id="summary" class="sr-only" role="status"></div>
+  <main id="vacancies" tabindex="-1" aria-label="Вакансии"><p class="empty">Загрузка…</p></main>
   <div id="toast" role="status" hidden><span></span><button id="undo">Отменить</button><button id="hide" aria-label="Закрыть" data-icon="close"></button></div>
-  <dialog id="move" aria-labelledby="modal-heading">
+  <dialog id="move" aria-labelledby="modal-heading" aria-describedby="target">
     <form>
       <h2 id="modal-heading">Сменить статус</h2>
       <div id="target"></div>
-      <label id="submission">Дата отправки отклика<input type="date" id="sentOn"></label>
-      <label id="event">Дата смены статуса<input type="date" id="on"></label>
+      <label id="submission">Дата отправки отклика<input type="date" id="sentOn" name="sentOn"></label>
+      <label id="event">Дата смены статуса<input type="date" id="on" name="on"></label>
       <div class="actions"><button id="cancel" type="button">Отмена</button><button class="primary" type="submit">Сохранить</button></div>
     </form>
   </dialog>

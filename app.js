@@ -1,6 +1,8 @@
-import { start, request } from './cloud.js?v=cards3';
+import { start, request } from './cloud.js?v=aea51e0b32a2';
 await start();
-import { stages, groups, submitted, active } from './stages.js?v=cards3';
+import { stages as trackerStages, groups as trackerGroups, submitted, active } from './stages.js?v=aea51e0b32a2';
+const stages=Object.fromEntries(Object.entries(trackerStages).filter(([key])=>key!=='SKIP'));
+const groups=trackerGroups.map(group=>group.filter(key=>Object.hasOwn(stages,key)));
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => Array.from(document.querySelectorAll(selector));
@@ -9,6 +11,9 @@ const paths = {
   list: 'M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2',
   search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
   refresh: 'M20 10a8.3 8.3 0 0 0-14-4L3 9m0-6v6h6M4 14a8.3 8.3 0 0 0 14 4l3-3m0 6v-6h-6',
+  saved: 'M6 19a5 5 0 0 1-1.6-9.7A7.5 7.5 0 0 1 19 9a5.1 5.1 0 0 1-1 10M8 15l3 3 5-6',
+  warning: 'M12 3 2 21h20L12 3z M12 10v4m0 3v.2',
+  logout: 'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
   filter: 'M3 5h18M6 12h12M9 19h6',
   user: 'M15 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1M18 4a4 4 0 0 1 0 7m1 3a5 5 0 0 1 3 5v1',
   sort: 'M7 3v18M3 7l4-4 4 4m6 14V3m-4 14 4 4 4-4',
@@ -19,6 +24,7 @@ const paths = {
   pin: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   more: 'M5 12h.2M12 12h.2M19 12h.2',
   move: 'M4 5v6a4 4 0 0 0 4 4h12m-5-5 5 5-5 5',
+  calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v4M17 3v4M3 10h18',
   expand: 'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5',
   Evaluated: 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z',
   Applied: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
@@ -59,7 +65,17 @@ function readScope() {
   return Object.hasOwn(scopes,key) ? key : 'all';
 }
 scope=readScope();
+$('.skip').onclick=e=>{
+  e.preventDefault();
+  main.focus({preventScroll:true});
+};
 window.addEventListener('hashchange',()=>reset(readScope()));
+for (const [key,[label]] of Object.entries(scopes)) {
+  const button=document.createElement('button');
+  button.dataset.scope=key;
+  button.innerHTML=(key==='waiting'?'<span class="long">'+label+'</span><span class="short">Жду 7+ дней</span>':label)+'<span class="total"></span>';
+  $('#scopes').append(button);
+}
 function contactFilter(j) {
   const filter = $('#contact').value;
   if (!filter) return true;
@@ -104,10 +120,12 @@ function sorted(data) {
   return rows;
 }
 function statusControl(j, full) {
+  const removable=location.origin==='https://axmadjan-777.github.io';
   const options = Object.entries(stages).map(([v,label])=>'<option value="'+v+'" '+(v===j.status?'selected':'')+'>'+label+'</option>').join('');
   return '<label title="Сменить статус · №'+j.id+'" class="state '+(full?'badge':'dots')+'">'+
     (full?icon(j.status,14)+stages[j.status]+icon('chevron',13):icon('more',18))+
-    '<select data-move="'+j.id+'" aria-label="Сменить статус или удалить вакансию №'+j.id+'">'+options+'<hr><option value="remove">Удалить…</option></select></label>';
+    '<select data-move="'+j.id+'" aria-label="Сменить статус'+(removable?' или удалить вакансию':'')+' · '+esc(j.company)+' №'+j.id+'">'+options+
+    (removable ? '<hr><option value="remove">Удалить…</option>' : '')+'</select></label>';
 }
 function addresses(p) {
   // Some vacancy notices put the contact's address in the title.
@@ -155,10 +173,12 @@ function contact({person:p,emails,threads}) {
   const label = cls==='sent' ? 'Написал об отклике' : cls==='unwritten' ? 'Об отклике не писал' : labels[p.status] ?? labels.unknown;
   const hint = [p.title,p.context,p.since && 'В контактах с '+date(p.since),p.note,p.description].filter(Boolean).join(' · ');
   const name = emails.has(p.name.trim().toLowerCase()) ? '' : esc(p.name)+(p.lookup ? ' (поиск)' : '');
-  const glyph = telegram ? '<b class="channel tg">↗</b>' : '<b class="channel">in</b>';
+  const glyph = telegram ? '<b aria-hidden="true" class="channel tg">'+icon('arrow',10)+'</b>' :
+    '<svg class="channel" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">'+
+    '<circle cx="4" cy="4" r="1.25"/><path d="M3 6h2v7H3zM7 6h2v1c1.7-2 5-1.6 5 2.2V13h-2.2V9.5c0-2.3-2.6-2.3-2.6 0V13H7z"/></svg>';
   const platform=telegram ? 'Telegram' : p.lookup ? 'Поиск в LinkedIn' : 'LinkedIn';
   const profile=p.url && p.status!=='email'
-    ? link(p.url,glyph+(emails.size ? '' : '<span>'+name+'</span>'),platform+' · '+p.name,'profile') : '';
+    ? link(p.url,glyph+(emails.size ? '' : '<span>'+name+'</span>'),platform+' · '+p.name+(p.lookup?' (поиск)':''),'profile') : '';
   const thread=[...threads].map(url=>link(url,icon('Responded',15),'Переписка · '+p.name,'mini')).join('');
   const who = (emails.size || !profile ? name : profile) + (!emails.size ? thread : '');
   const status=label ? '<span class="connection '+esc(cls)+'">'+esc(label)+'</span>' : '';
@@ -170,7 +190,14 @@ function contact({person:p,emails,threads}) {
 
 function contacts(j, detailed=false) {
   if (!j.people.length) return detailed ? '<span class="muted">—</span>' : '';
-  return '<div class="people">'+contactRows(j.people).map(contact).join('')+'</div>';
+  const rows=contactRows(j.people);
+  if (detailed || rows.length<=2 || $('#search').value.trim() || $('#contact').value) {
+    return '<div class="people">'+rows.map(contact).join('')+'</div>';
+  }
+  const extra=rows.length-2;
+  return '<div class="people">'+rows.slice(0,2).map(contact).join('')+
+    '<details><summary>'+icon('chevron',14)+'<span>Ещё '+extra+' '+(extra===1?'контакт':extra<5?'контакта':'контактов')+
+    '</span><span>Свернуть</span></summary>'+rows.slice(2).map(contact).join('')+'</details></div>';
 }
 function pay(j) {
   const parts = [];
@@ -184,10 +211,9 @@ function pay(j) {
   return parts.join('');
 }
 function company(j) {
-  const hash = [...j.company].reduce((x,c)=>(x*31+c.codePointAt(0))%127,0);
-  const logo = '<span class="logo tint'+(hash%8)+'" aria-hidden="true">'+esc(j.company[0].toUpperCase())+'</span>';
-  const name = j.job ? link(j.job,esc(j.company)+'&nbsp;'+icon('arrow',12),'Открыть вакансию · '+j.company,'org') : esc(j.company);
-  return '<div class="company">'+logo+'<strong>'+name+'</strong></div>';
+  const text=esc(j.company);
+  const name = j.job ? link(j.job,text.replace(/\S+$/,last=>'<span class="org-end">'+last+'&nbsp;'+icon('arrow',12)+'</span>'),'Открыть вакансию · '+j.company,'org') : text;
+  return '<div class="company"><strong>'+name+'</strong></div>';
 }
 function ageTag(j) {
   if (j.status!=='Applied' || age(j)<1) return '';
@@ -205,9 +231,11 @@ const place = j => j.place && !j.company.includes(j.place) ? '<span class="place
 const score = j => j.score != null ? '<span class="score '+(j.score>=4?'good':'')+'">'+j.score.toFixed(1)+'<span>/5</span></span>' : '';
 const outcome = j => j.outcome ? '<div class="outcome">'+icon('move',13)+esc(j.outcome)+'</div>' : '';
 function card(j) {
-  const meta = place(j)+score(j)+ageTag(j)+pay(j);
+  const timeline = j.applied && j.status!=='Applied' && j.event;
+  const meta = place(j)+score(j)+ageTag(j)+pay(j)+
+    (timeline ? '<span class="timeline">'+icon('calendar',14)+eventDate(j)+mail(j)+'</span>' : '');
   return '<article draggable="true" data-id="'+j.id+'" aria-label="'+esc(j.company)+' · '+esc(j.role)+'">'+
-    '<div class="headline">'+company(j)+mail(j)+eventDate(j)+statusControl(j,false)+'</div>'+
+    '<div class="headline">'+company(j)+(timeline?'':mail(j)+eventDate(j))+statusControl(j,false)+'</div>'+
     '<div class="job">'+esc(j.role)+'</div>'+
     (j.topic ? '<div class="topic" title="'+esc(j.summary)+'">'+esc(j.topic)+'</div>' : '')+
     (meta ? '<div class="meta">'+meta+'</div>' : '')+
@@ -218,8 +246,8 @@ function lane(status, rows, available=rows.length) {
   const active = $('#stage').value===status;
   const caption = active ? 'Показать все статусы' : 'Показать только «'+stages[status]+'»';
   return '<section data-stage="'+status+'" class="lane '+(n?'':'vacant')+'">'+
-    '<h2><button data-focus="'+status+'" '+(available?'title="'+caption+'"':'disabled')+'>'+icon(status,17)+stages[status]+
-    '<span class="zoom">'+icon(active?'close':'expand',14)+'</span><span class="count">'+available+'</span></button></h2>'+
+    '<h2><button data-focus="'+status+'" aria-pressed="'+active+'" '+(available?'title="'+caption+'"':'disabled')+'>'+icon(status,18)+stages[status]+
+    '<span class="count">'+available+'</span><span class="zoom">'+icon(active?'close':'expand',15)+'</span></button></h2>'+
     (n?'<div class="cards">'+rows.map(card).join('')+'</div>':'')+'</section>';
 }
 function board(rows,filtered,others) {
@@ -227,14 +255,15 @@ function board(rows,filtered,others) {
   for (const j of rows) (buckets[j.status] ??= []).push(j);
   const all=Object.keys(stages);
   const visible=all.filter(s=>buckets[s]);
-  // When filtering, use spare columns for results and keep every drop target.
-  if (filtered && visible.length<=4) {
+  // Use spare columns for results without losing any of the drop targets.
+  if ((filtered || !buckets.Evaluated) && visible.length<=4) {
     const sizes=visible.map(s=>(visible.length<4 && buckets[s].length>rows.length*.62)?'2fr':'1fr');
     const dock=all.filter(s=>!buckets[s]).map(s=>lane(s,[],others.filter(j=>j.status===s).length)).join('');
     return '<div class="focused"><div class="results" style="--widths:'+sizes.join(' ')+'">'+
       visible.map(s=>lane(s,buckets[s])).join('')+'</div><div class="dock">'+dock+'</div></div>';
   }
-  return '<div class="board">'+groups.map(group=>'<div class="column">'+group.map(s=>lane(s,buckets[s]||[])).join('')+'</div>').join('')+'</div>';
+  const columns=buckets.Evaluated ? groups : [groups[1],groups[2],[...groups[3],'Evaluated']];
+  return '<div class="board">'+columns.map(group=>'<div class="column">'+group.map(s=>lane(s,buckets[s]||[])).join('')+'</div>').join('')+'</div>';
 }
 function list(rows) {
   return '<div class="table-wrap"><table><thead><tr>'+['Компания','Роль и задачи','Статус','Отклик → этап','Контакты','Балл'].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
@@ -242,21 +271,41 @@ function list(rows) {
       '<td>'+company(j)+'<div class="line">'+place(j)+mail(j)+pay(j)+'</div></td>'+
       '<td><div class="job">'+esc(j.role)+'</div><div class="topic" title="'+esc(j.summary)+'">'+esc(j.topic)+'</div>'+outcome(j)+'</td>'+
       '<td>'+statusControl(j,true)+'</td><td>'+(j.status==='Evaluated'?'Оценка ':'')+eventDate(j)+ageTag(j)+'</td>'+
-      '<td>'+contacts(j,true)+'</td><td>'+(score(j)||'—')+'</td></tr>').join('')+'</tbody></table></div>';
+      '<td>'+contacts(j,true)+'</td><td>'+(score(j)||'<span class="muted">—</span>')+'</td></tr>').join('')+'</tbody></table></div>';
 }
 
+// A filtered stage can fill several columns. Its cards occupy one grid row
+// per pixel of actual height, plus a gutter, in the original sorted order.
+function fitCard(card,height) {
+  card.style.gridRowEnd='span '+(Math.ceil(height)+10);
+}
+const cardSizes=new ResizeObserver(entries=>{
+  for (const {target,borderBoxSize} of entries) fitCard(target,borderBoxSize[0].blockSize);
+});
 function render(keep=false) {
+  cardSizes.disconnect();
   const pos = new Map(keep ? $$('.cards').map(el=>[el.parentElement.dataset.stage,el.scrollTop]) : []);
-  const top = keep ? $('.table-wrap')?.scrollTop : 0;
-  const left = keep ? main.scrollLeft : 0;
+  const scroll = keep ? ['main','.table-wrap','.results','.dock'].map(selector=>{
+    const el=$(selector);
+    return [selector,el?.scrollLeft || 0,el?.scrollTop || 0];
+  }) : [];
+  const expanded=keep ? $$('article details[open]').map(el=>el.closest('article').dataset.id) : [];
+  const {focus,move}=document.activeElement.dataset;
   const stage = $('#stage').value;
   const terms = norm($('#search').value.trim()).split(/\s+/).filter(Boolean);
   const matched = jobs.filter(j=>contactFilter(j) && matches(j,terms));
   const filtered = matched.filter(j=>!stage || j.status===stage);
   const rows = sorted(filtered.filter(scopes[scope][1]));
   for (const button of $$('[data-view]')) button.setAttribute('aria-pressed',String(button.dataset.view===view));
-  $('#scopes').innerHTML = Object.entries(scopes).map(([key,[label,match]])=>'<button data-scope="'+key+'" aria-pressed="'+(key===scope)+'" aria-label="'+label+'">'+
-    (key==='waiting'?'<i>Без ответа</i> 7+ дней':label)+'<span>'+filtered.filter(match).length+'</span></button>').join('');
+  for (const button of $$('[data-scope]')) {
+    const key=button.dataset.scope;
+    const [,match]=scopes[key];
+    // Switching tabs clears the stage. Show the number the user will actually see.
+    const count=key===scope ? rows.length : matched.filter(match).length;
+    button.setAttribute('aria-pressed',String(key===scope));
+    button.querySelector('.total').textContent=count;
+  }
+  $('#summary').textContent='Найдено вакансий — '+rows.length;
   $('#clear').hidden = !(stage || $('#contact').value || terms.length);
   for (const control of $$('.choice')) {
     const select = control.querySelector('select');
@@ -266,9 +315,22 @@ function render(keep=false) {
   if (!jobs.length) main.innerHTML = '<div class="empty"><h2>Нет вакансий</h2></div>';
   else if (!rows.length) main.innerHTML = '<div class="empty">'+icon('search',28)+'<h2>Совпадений нет</h2><button id="reset">Сбросить фильтры</button></div>';
   else main.innerHTML = view==='board' ? board(rows,scope!=='all' || !$('#clear').hidden,matched.filter(scopes[scope][1])) : list(rows);
-  for (const el of $$('.cards')) el.scrollTop = pos.get(el.parentElement.dataset.stage)||0;
-  if ($('.table-wrap')) $('.table-wrap').scrollTop = top||0;
-  main.scrollLeft = left;
+  for (const id of expanded) {
+    const details=$('article[data-id="'+id+'"] details');
+    if (details) details.open=true;
+  }
+  const cards=$$('.results article');
+  // Restore scrolling only after the new grid has its final height.
+  if (keep && cards.length) {
+    const heights=cards.map(card=>card.getBoundingClientRect().height);
+    cards.forEach((card,i)=>fitCard(card,heights[i]));
+  }
+  for (const card of cards) cardSizes.observe(card,{box:'border-box'});
+  if (!keep) main.scrollTo(0,0);
+  for (const [selector,left,top] of scroll) $(selector)?.scrollTo(left,top);
+  if (keep) for (const el of $$('.cards')) el.scrollTop = pos.get(el.parentElement.dataset.stage)||0;
+  if (focus) $('[data-focus="'+focus+'"]')?.focus({preventScroll:keep});
+  if (keep && move) $('[data-move="'+move+'"]')?.focus({preventScroll:true});
 }
 
 function setScope(value) {
@@ -294,9 +356,13 @@ $('#scopes').onclick = e => {
     setScope(key);
   }
 };
-$('#clear').onclick=()=>reset();
+function clearFilters() {
+  reset();
+  $('[data-scope="all"]').focus();
+}
+$('#clear').onclick=clearFilters;
 main.addEventListener('click',e=>{
-  if (e.target.closest('#reset')) return reset();
+  if (e.target.closest('#reset')) return clearFilters();
   const stage=e.target.closest('[data-focus]')?.dataset.focus;
   if (stage) {
     $('#stage').value=$('#stage').value===stage?'':stage;
@@ -429,7 +495,7 @@ function endDrag() {
 }
 main.addEventListener('dragstart',e=>{
   const card=e.target.closest('article');
-  if (!card || saving || e.target.closest('a,select')) {e.preventDefault();return;}
+  if (!card || saving || e.target.closest('a,select,summary')) {e.preventDefault();return;}
   dragging=jobs.find(j=>j.id===Number(card.dataset.id));
   e.dataTransfer.effectAllowed='move';
   e.dataTransfer.setData('text/plain',String(dragging.id));
@@ -440,8 +506,9 @@ main.addEventListener('dragstart',e=>{
 main.addEventListener('dragover',e=>{
   if (!dragging) return;
   const lane=e.target.closest('section');
-  if (e.clientX>window.innerWidth-45) main.scrollLeft+=18;
-  if (e.clientX<45) main.scrollLeft-=18;
+  const scroller=e.target.closest('.results,.dock') || main;
+  if (e.clientX>window.innerWidth-45) scroller.scrollLeft+=18;
+  if (e.clientX<45) scroller.scrollLeft-=18;
   for(const other of $$('.over')) if(other!==lane) other.classList.remove('over');
   if (!lane || dragging.status===lane.dataset.stage) return;
   e.preventDefault();

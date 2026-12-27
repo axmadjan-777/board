@@ -1,4 +1,4 @@
-import { stages, submitted } from './stages.js?v=cards3';
+import { stages, submitted } from './stages.js?v=aea51e0b32a2';
 
 const owner = 'axmadjan-777';
 const ownerId = 101251032;
@@ -93,7 +93,7 @@ function isDate(value) {
     && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
 }
 const isId = id => Number.isSafeInteger(id) && id > 0;
-const isStatus = status => typeof status === 'string' && Object.hasOwn(stages,status);
+const isStatus = status => typeof status === 'string' && status!=='SKIP' && Object.hasOwn(stages,status);
 const isIdentity = identity => typeof identity === 'string' && /^[0-9a-f]{64}$/.test(identity);
 const optionalText = v => v == null || typeof v === 'string';
 
@@ -187,7 +187,9 @@ function projection(doc) {
 function status(doc) {
   const label = $('#cloud-state');
   const conflicts = doc.conflicts?.length ?? 0;
-  label.textContent = conflicts ? 'Конфликты · '+conflicts : 'Сохранено в GitHub';
+  const message = conflicts ? 'Конфликты · '+conflicts : 'Сохранено в GitHub';
+  label.querySelector('.cloud-label').textContent=message;
+  label.setAttribute('aria-label',message+' · История изменений');
   label.dataset.kind = conflicts ? 'conflicts' : 'saved';
   const saved = new Date(doc.updatedAt ?? doc.syncedAt);
   label.title = Number.isFinite(+saved)
@@ -198,7 +200,9 @@ function status(doc) {
 function mountControls() {
   const tools = document.createElement('div');
   tools.className='cloud-tools';
-  tools.innerHTML='<button id="cloud-state" type="button" aria-live="polite">GitHub</button><button type="button" id="cloud-out">Выйти</button>';
+  tools.innerHTML='<button id="cloud-state" type="button" aria-live="polite">'+
+    '<span data-icon="saved"></span><span data-icon="warning"></span><span class="cloud-label">GitHub</span></button>'+
+    '<button type="button" id="cloud-out" title="Выйти" aria-label="Выйти"><span data-icon="logout"></span><span class="cloud-label">Выйти</span></button>';
   $('.top .spacer').after(tools);
   $('#cloud-state').onclick=()=>window.open('https://github.com/'+owner+'/'+repo+'/commits/main/board.json','_blank','noopener,noreferrer');
   $('#cloud-out').onclick=logout;

@@ -7,8 +7,9 @@ export const stages = {
   Offer: 'Оффер',
   Hired: 'Оффер принят',
   Rejected: 'Отказ',
+  SKIP: 'Пропущено',
   Discarded: 'Снято',
 };
 export const active = ['Applied', 'Responded', 'Assessment', 'Interview', 'Offer'];
 export const submitted = [...active, 'Hired', 'Rejected'];
-export const groups = [['Evaluated'], ['Applied'], ['Responded', 'Assessment', 'Interview', 'Offer', 'Hired'], ['Rejected', 'Discarded']];
+export const groups = [['Evaluated'], ['Applied'], ['Responded', 'Assessment', 'Interview', 'Offer', 'Hired'], ['Rejected', 'SKIP', 'Discarded']];
