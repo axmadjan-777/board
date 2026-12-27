@@ -66,7 +66,7 @@ function contactFilter(j) {
   if (filter === 'with') return !!j.people.length;
   if (filter === 'none') return !j.people.length;
   return j.people.some(p => {
-    if (filter === 'email') return p.email;
+    if (filter === 'email') return addresses(p).length>0;
     if (filter === 'accepted') return p.status.startsWith('accepted');
     if (filter === 'wrote') return p.message === 'sent';
     if (filter === 'unwritten') return p.message === 'not_sent' || (p.status === 'accepted' && !p.message);
@@ -109,28 +109,68 @@ function statusControl(j, full) {
     (full?icon(j.status,14)+stages[j.status]+icon('chevron',13):icon('more',18))+
     '<select data-move="'+j.id+'" aria-label="Сменить статус вакансии №'+j.id+'">'+options+'</select></label>';
 }
-function contact(p, mail) {
+function addresses(p) {
+  // Some vacancy notices put the contact's address in the title.
+  const source = p.email?.trim() || p.title || '';
+  const found = source.match(/[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi) || [];
+  return (p.email || found.length===1) ? found : [];
+}
+
+function contactRows(people) {
+  // Only fold a separate email entry into a uniquely identified person on this card.
+  const key = p => p.name.trim().normalize('NFC').toLowerCase().replace(/\s+/g,' ');
+  const profiles = new Map();
+  for (const p of people) {
+    if (!p.url || p.status==='email' || !key(p).includes(' ')) continue;
+    const name=key(p);
+    profiles.set(name,profiles.has(name) ? null : p);
+  }
+  const rows=new Map();
+  for (const p of people) {
+    const emails=addresses(p);
+    const match=(!p.url || p.status==='email') && emails.length && profiles.get(key(p));
+    const owner=match || p;
+    if (!rows.has(owner)) rows.set(owner,{person:owner, emails:new Map(), threads:new Set()});
+    const row=rows.get(owner);
+    for (const address of emails) row.emails.set(address.toLowerCase(),address);
+    if (p.thread) row.threads.add(p.thread);
+  }
+  return [...rows.values()];
+}
+
+function emailLink(address) {
+  const href=address.split('@').map(encodeURIComponent).join('@');
+  return '<a class="address" href="mailto:'+esc(href)+'" draggable="false">'+
+    icon('mail',13)+'<span dir="ltr">'+esc(address)+'</span></a>';
+}
+
+function contact({person:p,emails,threads}) {
   const telegram = /^https?:\/\/t\.me\//.test(p.url);
   const labels = {
     unknown:'Не проверено', pending: telegram ? 'Ожидание' : 'Жду принятия', no_pending:'Нет инвайта',
-    not_sent:'Не приглашал', accepted:'В контактах', accepted_messaged:'Переписка', email:'Почта',
+    not_sent:'Не приглашал', accepted:'В контактах', accepted_messaged:'Переписка', email:'',
   };
-  const cls = p.message === 'sent' ? 'sent' : p.message === 'not_sent' ? 'unwritten' : p.status;
-  const label = cls==='sent' ? 'Написал об отклике' : cls==='unwritten' ? 'Об отклике не писал' : labels[p.status] || 'Не проверено';
-  const hint = [p.title,p.context,p.since && 'В контактах с '+date(p.since),p.note,p.description,p.email,p.action!=='—' && p.action].filter(Boolean).join(' · ');
-  const name = p.lookup ? esc(p.name)+' (поиск)' : esc(p.name);
-  const glyph = p.status==='email' ? icon('mail',12) : telegram ? '<b class="channel tg">↗</b>' : '<b class="channel">in</b>';
-  const url = p.url || p.thread;
-  const profile = link(url,glyph+'<span>'+name+'</span>',p.name+' · '+hint,'profile');
-  const email = p.thread && p.url && p.thread!==mail ? link(p.thread,icon('mail',13),p.email,'mini') : '';
-  return '<div class="person" title="'+esc(hint)+'"><span class="who">'+profile+email+'</span><span class="connection '+esc(cls)+'">'+esc(label)+'</span></div>';
+  const cls = p.status==='pending' ? (telegram ? 'telegram-pending' : 'pending')
+    : p.message==='sent' ? 'sent' : p.message==='not_sent' ? 'unwritten' : p.status;
+  const label = cls==='sent' ? 'Написал об отклике' : cls==='unwritten' ? 'Об отклике не писал' : labels[p.status] ?? labels.unknown;
+  const hint = [p.title,p.context,p.since && 'В контактах с '+date(p.since),p.note,p.description].filter(Boolean).join(' · ');
+  const name = emails.has(p.name.trim().toLowerCase()) ? '' : esc(p.name)+(p.lookup ? ' (поиск)' : '');
+  const glyph = telegram ? '<b class="channel tg">↗</b>' : '<b class="channel">in</b>';
+  const platform=telegram ? 'Telegram' : p.lookup ? 'Поиск в LinkedIn' : 'LinkedIn';
+  const profile=p.url && p.status!=='email'
+    ? link(p.url,glyph+(emails.size ? '' : '<span>'+name+'</span>'),platform+' · '+p.name,'profile') : '';
+  const thread=[...threads].map(url=>link(url,icon('Responded',15),'Переписка · '+p.name,'mini')).join('');
+  const who = (emails.size || !profile ? name : profile) + (!emails.size ? thread : '');
+  const status=label ? '<span class="connection '+esc(cls)+'">'+esc(label)+'</span>' : '';
+  const routes=emails.size ? '<div class="routes">'+profile+[...emails.values()].map(emailLink).join('')+thread+'</div>' : '';
+  return '<div class="person" title="'+esc(hint)+'">'+
+    (who ? '<span class="who">'+who+'</span>' : '')+
+    status+routes+'</div>';
 }
+
 function contacts(j, detailed=false) {
   if (!j.people.length) return detailed ? '<span class="muted">—</span>' : '';
-  const next = active.includes(j.status) && j.people.find(p=>p.action && p.action!=='—');
-  const name = next && j.people.some(p=>p.action!==next.action) ? next.name.split(' ')[0]+' · ' : '';
-  return '<div class="people">'+j.people.map(p=>contact(p,j.mail)).join('')+
-    (next ? '<div class="action">'+icon('move',13)+esc(name + next.action)+'</div>' : '')+'</div>';
+  return '<div class="people">'+contactRows(j.people).map(contact).join('')+'</div>';
 }
 function pay(j) {
   const parts = [];
@@ -159,7 +199,8 @@ function eventDate(j) {
   const sent = j.applied && j.status!=='Applied' && j.event;
   return '<time title="'+caption+' '+esc(j.event)+'">'+(sent ? date(j.applied)+' → ' : '')+date(j.event||j.applied)+'</time>';
 }
-const mail = j => j.mail ? link(j.mail,icon('mail',15),'Переписка · '+j.company,'mini') : '';
+const mail = j => j.mail && !j.people.some(p=>p.thread===j.mail)
+  ? link(j.mail,icon('mail',15),'Переписка · '+j.company,'mini') : '';
 const place = j => j.place && !j.company.includes(j.place) ? '<span class="place">'+icon('pin',13)+esc(j.place)+'</span>' : '';
 const score = j => j.score != null ? '<span class="score '+(j.score>=4?'good':'')+'">'+j.score.toFixed(1)+'<span>/5</span></span>' : '';
 const outcome = j => j.outcome ? '<div class="outcome">'+icon('move',13)+esc(j.outcome)+'</div>' : '';
