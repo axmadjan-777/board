@@ -1,0 +1,45 @@
+body.locked > :not(#cloud-login) {display:none!important}
+#cloud-login {
+  display:grid;place-items:center;overflow:auto;min-height:100%;padding:20px;
+}
+#cloud-login form {
+  width:min(392px,100%);min-width:0;background:white;box-shadow:0 6px 24px #172f470b;
+  border:1px solid var(--line);border-radius:16px;padding:clamp(20px,5vw,30px);
+}
+#cloud-login .brand {margin:0 0 25px}
+#cloud-login label {display:block;font-weight:600;margin-bottom:7px;font-size:13px}
+#cloud-login input, #cloud-login button {
+  width:100%;display:block;min-height:42px;border-radius:8px;
+}
+#cloud-login input {
+  border:1px solid #cdd7db;padding:8px 11px;font-size:16px;
+}
+#cloud-login input::placeholder {font-size:14px;color:#77818c}
+#cloud-login button {color:#fff;font-weight:600;background:var(--deep);margin-top:13px}
+#cloud-login button:hover {background:#206154}
+#cloud-login button:disabled {opacity:.65;cursor:progress}
+#cloud-login p {font-size:12px;line-height:1.55;color:#5e6b79;margin-top:8px}
+#cloud-login .login-error {color:#ac3543}
+#cloud-login .login-memory {text-align:center}
+.login-help {margin-top:20px;border-top:1px solid var(--line);padding-top:17px}
+.login-help a {color:#12624f;font-size:13px;font-weight:600}
+.login-help strong {font-weight:550;color:#354657}
+.cloud-tools {display:flex;align-items:center;gap:8px;color:#51616d;font-size:12px}
+.cloud-tools button {border-radius:6px;min-height:31px;padding:4px 6px}
+.cloud-tools button:hover {background:#f2f5f6}
+#cloud-state::before {content:'';width:7px;height:7px;border-radius:50%;background:#27916e}
+#cloud-state[data-kind=pending]::before {background:#c98720}
+#cloud-state[data-kind=conflicts]::before {background:#c04451}
+#cloud-state[data-kind=conflicts] {color:#a73540}
+#cloud-out {color:#5a6876}
+#cloud-dialog {max-height:85dvh;overflow:auto}
+#cloud-dialog p {font-size:13px;margin-top:6px;color:#526373}
+#cloud-records {list-style:none;padding:0;margin:13px 0 0}
+#cloud-records li {padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#cloud-records button {font-size:13px;color:#12624f;padding:6px 0 0}
+#cloud-records button:hover {text-decoration:underline}
+@media(max-width:1010px) {
+  .top {flex-wrap:wrap}
+  .cloud-tools {width:100%;order:5;justify-content:space-between}
+  .cloud-tools button {padding:0;min-height:23px}
+}
