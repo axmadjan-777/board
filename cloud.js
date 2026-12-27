@@ -1,4 +1,4 @@
-import { stages, submitted } from './stages.mjs';
+import { stages, submitted } from './stages.js';
 
 const owner = 'axmadjan-777';
 const ownerId = 101251032;
@@ -14,7 +14,7 @@ issueToken.search = new URLSearchParams({
 });
 const $ = selector => document.querySelector(selector);
 const mismatch = 'Карточка изменилась. Проверьте её и повторите перенос';
-const invalid = 'Не удалось прочитать данные доски. Проверьте синхронизацию с Mac';
+const invalid = 'Не удалось прочитать board.json в закрытом репозитории';
 const moscowDate = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit',
 });
@@ -118,13 +118,19 @@ function validateJob(j) {
 }
 
 function validateDocument(doc) {
-  guard(doc?.schema === 1 && Array.isArray(doc.jobs) && Array.isArray(doc.pending) && Array.isArray(doc.conflicts));
+  guard([1,2].includes(doc?.schema) && Array.isArray(doc.jobs));
+  if (doc.schema === 2) {
+    guard(doc.pending == null && doc.conflicts == null);
+  } else {
+    guard(Array.isArray(doc.pending) && Array.isArray(doc.conflicts));
+  }
+  guard(doc.jobs.length > 0);
   doc.jobs.forEach(validateJob);
   guard(new Set(doc.jobs.map(j=>j.id)).size === doc.jobs.length);
-  for (const op of doc.pending) {
+  for (const op of doc.pending ?? []) {
     guard(op && typeof op.op === 'string' && isId(op.id) && isStatus(op.to));
   }
-  for (const op of doc.conflicts) {
+  for (const op of doc.conflicts ?? []) {
     guard(op && typeof op.op === 'string' && optionalText(op.reason));
   }
 }
@@ -154,13 +160,11 @@ async function load() {
   return { doc, sha:data.sha };
 }
 
-async function store({doc,sha}, undoTime) {
+async function save({doc,sha}) {
   await checkRepository();
-  if (undoTime !== undefined) {
-    const age=Date.now()-undoTime;
-    guard(age>=0 && age<11000,'Срок отмены истёк. Выберите нужный статус вручную');
-  }
-  await api(file,{message:'Update board',branch:'main',sha,content:encode(doc),author,committer:author});
+  const saved = await api(file,{message:'Update board',branch:'main',sha,content:encode(doc),author,committer:author});
+  guard(typeof saved?.content?.sha === 'string','Проверьте сохранение, обновив доску');
+  return saved.content.sha;
 }
 
 function project(job, op) {
@@ -177,69 +181,27 @@ function project(job, op) {
 
 function projection(doc) {
   const map = new Map(doc.jobs.map(j=>[j.id,j]));
-  for (const op of doc.pending) map.set(op.id,project(map.get(op.id),op));
+  for (const op of doc.pending ?? []) map.set(op.id,project(map.get(op.id),op));
   return map;
 }
 
-function status(doc, projected) {
+function status(doc) {
   const label = $('#cloud-state');
-  const n = doc.pending.length, c = doc.conflicts.length;
-  label.textContent = c ? 'Конфликты · '+c : n ? 'В очереди на Mac · '+n : 'Сохранено в GitHub';
-  label.dataset.kind = c ? 'conflicts' : n ? 'pending' : 'saved';
-  const synced = new Date(doc.syncedAt);
-  $('#cloud-time').textContent = Number.isFinite(+synced)
-    ? 'Последняя запись с Mac · '+synced.toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'})
-    : 'Время записи с Mac неизвестно';
-  const records = $('#cloud-records');
-  records.replaceChildren();
-  for (const item of [...doc.conflicts,...doc.pending]) {
-    const job = projected.get(item.id);
-    const line = document.createElement('li');
-    const card = document.createElement('strong');
-    card.textContent = job ? job.company + ' · ' + job.role : isId(item.id) ? 'Вакансия №'+item.id : 'Операция';
-    const desc = document.createElement('p');
-    line.append(card,desc);
-    if (doc.conflicts.includes(item)) {
-      desc.textContent = 'Не применено'+(isStatus(item.to)?' «'+stages[item.to]+'»':'')+'. '+(item.reason || 'Запись изменилась');
-      const acknowledge = document.createElement('button');
-      acknowledge.type='button';
-      acknowledge.textContent='Убрать уведомление';
-      acknowledge.onclick=async()=>{
-        acknowledge.disabled=true;
-        try {
-          const fresh=await load();
-          const left=fresh.doc.conflicts.filter(c=>c.op!==item.op);
-          if (left.length!==fresh.doc.conflicts.length) {
-            fresh.doc.conflicts=left;
-            await store(fresh);
-          }
-          $('#cloud-dialog').close();
-          $('#refresh').click();
-        } catch(e) {
-          desc.textContent=e.message;
-          acknowledge.disabled=false;
-        }
-      };
-      line.append(acknowledge);
-    } else {
-      desc.textContent = 'Ждёт синхронизации · '+stages[item.to];
-    }
-    records.append(line);
-  }
-  $('#cloud-note').hidden = !n;
+  const conflicts = doc.conflicts?.length ?? 0;
+  label.textContent = conflicts ? 'Конфликты · '+conflicts : 'Сохранено в GitHub';
+  label.dataset.kind = conflicts ? 'conflicts' : 'saved';
+  const saved = new Date(doc.updatedAt ?? doc.syncedAt);
+  label.title = Number.isFinite(+saved)
+    ? 'Последнее изменение · '+saved.toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'})
+    : 'История изменений';
 }
 
 function mountControls() {
   const tools = document.createElement('div');
   tools.className='cloud-tools';
-  tools.innerHTML='<button id="cloud-state" type="button" aria-live="polite" title="Синхронизация">GitHub</button><button type="button" id="cloud-out">Выйти</button>';
+  tools.innerHTML='<button id="cloud-state" type="button" aria-live="polite">GitHub</button><button type="button" id="cloud-out">Выйти</button>';
   $('.top .spacer').after(tools);
-  const detail = document.createElement('dialog');
-  detail.id='cloud-dialog';
-  detail.innerHTML='<h2>Синхронизация</h2><p id="cloud-time"></p><p id="cloud-note">Переносы сохранены в GitHub. Журнал обновится, когда Mac будет в сети.</p><ul id="cloud-records"></ul><div class="actions"><button type="button">Закрыть</button></div>';
-  document.body.append(detail);
-  detail.querySelector('.actions button').onclick=()=>detail.close();
-  $('#cloud-state').onclick=()=>detail.showModal();
+  $('#cloud-state').onclick=()=>window.open('https://github.com/'+owner+'/'+repo+'/commits/main/board.json','_blank','noopener,noreferrer');
   $('#cloud-out').onclick=logout;
 }
 
@@ -307,47 +269,46 @@ export async function start() {
   });
 }
 
-// Keep canonical jobs intact. The Mac applies queued moves using the tracker CLI.
+// Read the latest version before every move. GitHub rejects stale file SHAs.
 export async function request(path,body) {
   guard(ready,'Войдите заново');
   const seq=++readNumber;
   const state=(path==='/jobs' && prefetched) || await load();
   prefetched=undefined;
-  const {doc}=state;
-  let map=projection(doc);
-  let token, created, undoTime;
+  const {doc,sha}=state;
+  const map=projection(doc);
+  let token;
   const today=moscowDate.format(new Date());
   if (path==='/move') {
+    guard(!doc.conflicts?.length, 'Сначала проверьте конфликты в board.json');
     const job=map.get(body.id);
     const prior=displayed.get(body.id);
     guard(job && prior && body.status===job.status && body.identity===job.identity &&
-      ['identity','status','event','applied','sent'].every(k=>job[k]===prior[k]),mismatch);
+      JSON.stringify(job)===JSON.stringify(prior),mismatch);
     if (body.undo) {
-      const last=doc.pending.at(-1);
-      guard(undoable && undoable.op===body.undo && undoable.id===body.id &&
-        last?.op===body.undo && last.id===body.id && last.createdAt===undoable.created,
+      guard(undoable && undoable.token===body.undo && undoable.id===body.id &&
+        undoable.sha===sha && performance.now()<undoable.until,
         'Отмена недоступна. Выберите нужный статус вручную');
-      undoTime=Date.parse(last.createdAt);
-      doc.pending.pop();
+      map.set(body.id,undoable.previous);
     } else {
-      const {id,status,identity,to,date,confirmed,applied}=body;
       guard(typeof crypto.randomUUID==='function','Обновите браузер для переноса карточек');
-      guard(isDate(date) && date<=today,'Выберите сегодняшнюю или прошедшую дату');
-      created=new Date().toISOString();
-      const op = {op:crypto.randomUUID(),id,status,identity,to,date,confirmed:confirmed===true,
-        ...(applied && {applied}),createdAt:created};
-      project(job,op);
-      doc.pending.push(op);
-      token=op.op;
+      guard(isDate(body.date) && body.date<=today,'Выберите сегодняшнюю или прошедшую дату');
+      map.set(body.id,project(job,body));
+      token=crypto.randomUUID();
     }
-    map=projection(doc);
-    await store(state,undoTime);
-    if (created && Date.now()-Date.parse(created)>=11000) token=undefined;
-    undoable=token && {op:token,id:body.id,created};
+    doc.schema=2;
+    doc.jobs=[...map.values()];
+    doc.updatedAt=new Date().toISOString();
+    delete doc.syncedAt;
+    delete doc.pending;
+    delete doc.conflicts;
+    validateDocument(doc);
+    const updatedSha=await save(state);
+    undoable=token && {token,id:body.id,sha:updatedSha,previous:job,until:performance.now()+11000};
   }
   if (seq===readNumber && ready) {
     displayed=map;
-    status(doc,map);
+    status(doc);
   }
   return {today,jobs:[...map.values()],token};
 }

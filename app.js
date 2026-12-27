@@ -1,6 +1,6 @@
-import { start, request } from './cloud.mjs';
+import { start, request } from './cloud.js';
 await start();
-import { stages, groups, submitted, active } from './stages.mjs';
+import { stages, groups, submitted, active } from './stages.js';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => Array.from(document.querySelectorAll(selector));
@@ -44,7 +44,7 @@ function link(href, content, title, cls='') {
 }
 const main = $('main');
 const dialog = $('#move');
-let jobs = [], today = '', view = localStorage.getItem('vacancy-view') || 'board', scope = 'all';
+let jobs = [], today = '', view = 'board', scope = 'all';
 let dragging, pending, saving, lastUndo, timer, version = '', serial = 0;
 const date = d => /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8)+'.'+d.slice(5,7)+(today.slice(0,4)!==d.slice(0,4) ? '.'+d.slice(2,4):'') : '';
 const age = j => j.applied ? Math.floor((Date.parse(today)-Date.parse(j.applied))/86400000) : -1;
@@ -242,7 +242,6 @@ $('#view').onclick = e => {
   const v=e.target.closest('button')?.dataset.view;
   if (v) {
     view=v;
-    localStorage.setItem('vacancy-view',v);
     render();
   }
 };
@@ -400,6 +399,4 @@ main.addEventListener('drop',e=>{
 });
 document.addEventListener('dragend',endDrag);
 document.addEventListener('visibilitychange',()=>{if (!document.hidden) refresh();});
-window.addEventListener('focus',()=>refresh());
-setInterval(()=>{if(!document.hidden && !document.querySelector('dialog[open]')) refresh();},30000);
 refresh();

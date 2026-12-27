@@ -28,16 +28,9 @@ body.locked > :not(#cloud-login) {display:none!important}
 .cloud-tools button {border-radius:6px;min-height:31px;padding:4px 6px}
 .cloud-tools button:hover {background:#f2f5f6}
 #cloud-state::before {content:'';width:7px;height:7px;border-radius:50%;background:#27916e}
-#cloud-state[data-kind=pending]::before {background:#c98720}
 #cloud-state[data-kind=conflicts]::before {background:#c04451}
 #cloud-state[data-kind=conflicts] {color:#a73540}
 #cloud-out {color:#5a6876}
-#cloud-dialog {max-height:85dvh;overflow:auto}
-#cloud-dialog p {font-size:13px;margin-top:6px;color:#526373}
-#cloud-records {list-style:none;padding:0;margin:13px 0 0}
-#cloud-records li {padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
-#cloud-records button {font-size:13px;color:#12624f;padding:6px 0 0}
-#cloud-records button:hover {text-decoration:underline}
 @media(max-width:1010px) {
   .top {flex-wrap:wrap}
   .cloud-tools {width:100%;order:5;justify-content:space-between}
