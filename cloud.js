@@ -218,13 +218,15 @@ export async function start() {
   window.addEventListener('pagehide',clearSession);
   window.addEventListener('pageshow',e=>{ if (e.persisted) location.reload(); });
   gate.innerHTML=`
-    <form autocomplete="off">
+    <form id="board-signin" method="post" action="./" autocomplete="on">
       <div class="brand"></div>
-      <label for="board-key">Токен GitHub</label>
-      <input id="board-key" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false" autocapitalize="off" required>
+      <label for="board-account">Аккаунт GitHub</label>
+      <input id="board-account" name="username" type="text" value="axmadjan-777" autocomplete="username" spellcheck="false" autocapitalize="none" autocorrect="off" required>
+      <label for="board-key" style="margin-top:14px">Токен доступа GitHub</label>
+      <input id="board-key" name="password" type="password" placeholder="github_pat_…" autocomplete="current-password" spellcheck="false" autocapitalize="none" autocorrect="off" required>
       <p class="login-error" role="alert" hidden></p>
       <button type="submit">Открыть доску</button>
-      <p class="login-memory">После перезагрузки токен нужно ввести снова.</p>
+      <p class="login-memory">Для автозаполнения сохраните токен в менеджере паролей при первом входе.</p>
       <div class="login-help">
         <a target="_blank" rel="noopener noreferrer">Создать токен в GitHub ↗</a>
         <p>В <strong>Only select repositories</strong> выберите только <strong>board-store</strong>. Для <strong>Contents</strong> укажите <strong>Read and write</strong>.</p>
@@ -233,24 +235,26 @@ export async function start() {
   gate.querySelector('.brand').append(...Array.from($('header .brand').children,el=>el.cloneNode(true)));
   gate.querySelector('a').href=issueToken;
   const form = gate.querySelector('form');
-  const input = gate.querySelector('input');
+  const account = gate.querySelector('#board-account');
+  const input = gate.querySelector('#board-key');
   const error = gate.querySelector('.login-error');
   const button = gate.querySelector('button');
   return new Promise(resolve=>{
     form.onsubmit=async e=>{
       e.preventDefault();
       if (button.disabled) return;
-      button.disabled=input.disabled=true;
+      button.disabled=true;
       error.hidden=true;
       button.textContent='Проверяю доступ…';
       try {
+        guard(account.value.trim()===owner,'Доступ только для '+owner);
         credential=input.value.trim();
-        input.value='';
-        guard(/^github_pat_[a-zA-Z0-9_]+$/.test(credential),'Нужен fine-grained токен GitHub');
+        guard(/^github_pat_[a-zA-Z0-9_]+$/.test(credential),'Вставьте токен, который начинается с github_pat_. Пароль от GitHub сюда вводить не нужно.');
         const user=await api('/user');
         guard(user.id===ownerId && user.login===owner,'Доступ только для владельца доски');
         prefetched=await load();
         projection(prefetched.doc);
+        guard(input.value.trim()===credential && account.value.trim()===owner,'Данные входа изменились. Повторите вход');
         mountControls();
         ready=true;
         gate.remove();
@@ -262,8 +266,14 @@ export async function start() {
         error.textContent=e.message;
         error.hidden=false;
         button.textContent='Открыть доску';
-        button.disabled=input.disabled=false;
-        input.focus();
+        button.disabled=false;
+        if (account.value.trim()!==owner) {
+          account.focus();
+          account.select();
+        } else {
+          input.focus();
+          input.select();
+        }
       }
     };
   });
