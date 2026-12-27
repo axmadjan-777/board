@@ -1,6 +1,6 @@
-import { start, request } from './cloud.js';
+import { start, request } from './cloud.js?v=cards3';
 await start();
-import { stages, groups, submitted, active } from './stages.js';
+import { stages, groups, submitted, active } from './stages.js?v=cards3';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => Array.from(document.querySelectorAll(selector));
@@ -28,7 +28,7 @@ const paths = {
   Offer: 'M8 7V3h8v4M3 7h18v13H3zM3 11q9 5 18 0M12 12v3',
   Hired: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6',
   Rejected: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9l6 6m-6 0 6-6',
-  SKIP: 'M5 5l10 7-10 7zM19 5v14',
+  money: 'M3.5 5.5h17A1.5 1.5 0 0 1 22 7v10a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 17V7a1.5 1.5 0 0 1 1.5-1.5ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM5.5 12h.2M18.3 12h.2',
   Discarded: 'M3 4h18v4H3zM5 8v12h14V8m-9 5h4',
 };
 function icon(name, size = 16) {
@@ -107,7 +107,7 @@ function statusControl(j, full) {
   const options = Object.entries(stages).map(([v,label])=>'<option value="'+v+'" '+(v===j.status?'selected':'')+'>'+label+'</option>').join('');
   return '<label title="Сменить статус · №'+j.id+'" class="state '+(full?'badge':'dots')+'">'+
     (full?icon(j.status,14)+stages[j.status]+icon('chevron',13):icon('more',18))+
-    '<select data-move="'+j.id+'" aria-label="Сменить статус вакансии №'+j.id+'">'+options+'</select></label>';
+    '<select data-move="'+j.id+'" aria-label="Сменить статус или удалить вакансию №'+j.id+'">'+options+'<hr><option value="remove">Удалить…</option></select></label>';
 }
 function addresses(p) {
   // Some vacancy notices put the contact's address in the title.
@@ -179,9 +179,9 @@ function pay(j) {
     const currency = {USD:'$',EUR:'€',CAD:'CA$'}[s.currency] || s.currency+' ';
     const period = {month:'мес.',year:'год',hour:'ч'}[s.period];
     const n = num => num.toLocaleString('ru-RU');
-    parts.push('<span class="pay">'+label+' '+esc(currency+n(s.amount)+(s.max?'–'+n(s.max):'')+'/'+period)+(s.note?' '+esc(s.note):'')+'</span>');
+    parts.push('<span class="pay">'+icon('money',14)+'<span>'+label+' '+esc(currency+n(s.amount)+(s.max?'–'+n(s.max):'')+'/'+period)+(s.note?' '+esc(s.note):'')+'</span></span>');
   }
-  return parts.join(' ');
+  return parts.join('');
 }
 function company(j) {
   const hash = [...j.company].reduce((x,c)=>(x*31+c.codePointAt(0))%127,0);
@@ -205,12 +205,12 @@ const place = j => j.place && !j.company.includes(j.place) ? '<span class="place
 const score = j => j.score != null ? '<span class="score '+(j.score>=4?'good':'')+'">'+j.score.toFixed(1)+'<span>/5</span></span>' : '';
 const outcome = j => j.outcome ? '<div class="outcome">'+icon('move',13)+esc(j.outcome)+'</div>' : '';
 function card(j) {
-  const meta = [place(j),pay(j),score(j)].filter(Boolean);
+  const meta = place(j)+score(j)+ageTag(j)+pay(j);
   return '<article draggable="true" data-id="'+j.id+'" aria-label="'+esc(j.company)+' · '+esc(j.role)+'">'+
     '<div class="headline">'+company(j)+mail(j)+eventDate(j)+statusControl(j,false)+'</div>'+
     '<div class="job">'+esc(j.role)+'</div>'+
     (j.topic ? '<div class="topic" title="'+esc(j.summary)+'">'+esc(j.topic)+'</div>' : '')+
-    (meta.length || ageTag(j) ? '<div class="meta">'+meta.join('')+ageTag(j)+'</div>' : '')+
+    (meta ? '<div class="meta">'+meta+'</div>' : '')+
     outcome(j)+contacts(j)+'</article>';
 }
 function lane(status, rows, available=rows.length) {
@@ -237,12 +237,12 @@ function board(rows,filtered,others) {
   return '<div class="board">'+groups.map(group=>'<div class="column">'+group.map(s=>lane(s,buckets[s]||[])).join('')+'</div>').join('')+'</div>';
 }
 function list(rows) {
-  return '<div class="table-wrap"><table><thead><tr>'+['Компания','Роль и задачи','Статус','Отклик → этап','Контакты','Зарплата / балл'].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
+  return '<div class="table-wrap"><table><thead><tr>'+['Компания','Роль и задачи','Статус','Отклик → этап','Контакты','Балл'].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
     rows.map(j=>'<tr data-id="'+j.id+'" data-stage="'+j.status+'">'+
-      '<td>'+company(j)+'<div class="line">'+place(j)+mail(j)+'</div></td>'+
+      '<td>'+company(j)+'<div class="line">'+place(j)+mail(j)+pay(j)+'</div></td>'+
       '<td><div class="job">'+esc(j.role)+'</div><div class="topic" title="'+esc(j.summary)+'">'+esc(j.topic)+'</div>'+outcome(j)+'</td>'+
       '<td>'+statusControl(j,true)+'</td><td>'+(j.status==='Evaluated'?'Оценка ':'')+eventDate(j)+ageTag(j)+'</td>'+
-      '<td>'+contacts(j,true)+'</td><td>'+(pay(j)||score(j)||'—')+'</td></tr>').join('')+'</tbody></table></div>';
+      '<td>'+contacts(j,true)+'</td><td>'+(score(j)||'—')+'</td></tr>').join('')+'</tbody></table></div>';
 }
 
 function render(keep=false) {
@@ -263,7 +263,8 @@ function render(keep=false) {
     control.querySelector('.value').textContent = select.value ? select.selectedOptions[0].textContent : (select.id==='stage'?'Статус':'Контакты');
     control.classList.toggle('filtered',select.id!=='sort' && !!select.value);
   }
-  if (!rows.length) main.innerHTML = '<div class="empty">'+icon('search',28)+'<h2>Совпадений нет</h2><button id="reset">Сбросить фильтры</button></div>';
+  if (!jobs.length) main.innerHTML = '<div class="empty"><h2>Нет вакансий</h2></div>';
+  else if (!rows.length) main.innerHTML = '<div class="empty">'+icon('search',28)+'<h2>Совпадений нет</h2><button id="reset">Сбросить фильтры</button></div>';
   else main.innerHTML = view==='board' ? board(rows,scope!=='all' || !$('#clear').hidden,matched.filter(scopes[scope][1])) : list(rows);
   for (const el of $$('.cards')) el.scrollTop = pos.get(el.parentElement.dataset.stage)||0;
   if ($('.table-wrap')) $('.table-wrap').scrollTop = top||0;
@@ -324,7 +325,7 @@ function error(text='') {
 function accept(data) {
   const next=JSON.stringify([data.today,data.jobs]);
   if (next!==version) {
-    jobs=data.jobs; today=data.today; version=next;
+    jobs=data.jobs.filter(j=>Object.hasOwn(stages,j.status)); today=data.today; version=next;
     render(true);
   }
 }
@@ -355,7 +356,8 @@ async function save(job, change) {
       el.classList.add('flash');
     }
     error(data.warning);
-    notice(updated.company+' → '+stages[updated.status], data.token ? {job:updated,undo:data.token} : undefined);
+    const message = updated ? updated.company+' → '+stages[updated.status] : job.company+' · Карточка удалена';
+    notice(message, data.token ? {job:updated || job,undo:data.token} : undefined);
   } catch (e) {
     try {accept(await request('/jobs'));} catch {}
     error(e.message);
@@ -370,8 +372,20 @@ $('#refresh').onclick=()=>refresh(true);
 
 function move(job,to,chooseDate=false) {
   if (saving || !job || !to || to===job.status) return;
+  dialog.classList.toggle('deleting',to==='remove');
+  if (to==='remove') {
+    pending={job,to};
+    $('#modal-heading').textContent='Удалить карточку с доски?';
+    $('#target').textContent=job.company+' · '+job.role;
+    $('#submission').hidden=$('#event').hidden=true;
+    $('#sentOn').disabled=$('#on').disabled=true;
+    $('.primary').textContent='Удалить';
+    dialog.showModal();
+    $('#cancel').focus();
+    return;
+  }
   const first = !job.sent && submitted.includes(to);
-  const reverse = job.sent && ['Evaluated','SKIP'].includes(to);
+  const reverse = job.sent && to==='Evaluated';
   if (!first && !reverse && !chooseDate && to!=='Hired') return save(job,{to,date:today});
   pending={job,to,first};
   $('#modal-heading').textContent = first ? 'Отклик уже отправлен?' : reverse ? 'Убрать из отправленных?' : 'Сменить статус';
@@ -393,6 +407,10 @@ $('#cancel').onclick=()=>dialog.close();
 dialog.querySelector('form').onsubmit=e=>{
   e.preventDefault();
   const {job,to,first}=pending;
+  if (to==='remove') {
+    dialog.close();
+    return save(job,{remove:true,confirmed:true});
+  }
   const date=$('#on').disabled?$('#sentOn').value:$('#on').value;
   dialog.close();
   save(job,{to,date,confirmed:first,applied:first?$('#sentOn').value:undefined});

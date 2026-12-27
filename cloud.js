@@ -1,4 +1,4 @@
-import { stages, submitted } from './stages.js';
+import { stages, submitted } from './stages.js?v=cards3';
 
 const owner = 'axmadjan-777';
 const ownerId = 101251032;
@@ -98,7 +98,7 @@ const isIdentity = identity => typeof identity === 'string' && /^[0-9a-f]{64}$/.
 const optionalText = v => v == null || typeof v === 'string';
 
 function validateJob(j) {
-  guard(j && isId(j.id) && isStatus(j.status) && isIdentity(j.identity));
+  guard(j && isId(j.id) && (isStatus(j.status) || j.status==='SKIP') && isIdentity(j.identity));
   guard(typeof j.company === 'string' && j.company && typeof j.role === 'string');
   guard([j.job,j.mail,j.topic,j.summary,j.place,j.outcome].every(optionalText));
   guard(typeof j.sent === 'boolean' && (j.applied === '' || isDate(j.applied))
@@ -124,7 +124,6 @@ function validateDocument(doc) {
   } else {
     guard(Array.isArray(doc.pending) && Array.isArray(doc.conflicts));
   }
-  guard(doc.jobs.length > 0);
   doc.jobs.forEach(validateJob);
   guard(new Set(doc.jobs.map(j=>j.id)).size === doc.jobs.length);
   for (const op of doc.pending ?? []) {
@@ -286,24 +285,42 @@ export async function request(path,body) {
   const state=(path==='/jobs' && prefetched) || await load();
   prefetched=undefined;
   const {doc,sha}=state;
-  const map=projection(doc);
+  let map=projection(doc);
   let token;
   const today=moscowDate.format(new Date());
   if (path==='/move') {
     guard(!doc.conflicts?.length, 'Сначала проверьте конфликты в board.json');
     const job=map.get(body.id);
     const prior=displayed.get(body.id);
-    guard(job && prior && body.status===job.status && body.identity===job.identity &&
-      JSON.stringify(job)===JSON.stringify(prior),mismatch);
+    let deletedAt;
     if (body.undo) {
       guard(undoable && undoable.token===body.undo && undoable.id===body.id &&
         undoable.sha===sha && performance.now()<undoable.until,
-        'Отмена недоступна. Выберите нужный статус вручную');
-      map.set(body.id,undoable.previous);
+        'Отмена недоступна. Доска изменилась или время истекло');
+      const previous=undoable.previous;
+      guard(previous.identity===body.identity,mismatch);
+      if (undoable.deletedAt!==undefined) {
+        guard(!job && !prior && previous.status===body.status,mismatch);
+        const entries=[...map];
+        entries.splice(undoable.deletedAt,0,[body.id,previous]);
+        map=new Map(entries);
+      } else {
+        guard(job && prior && job.identity===body.identity && job.status===body.status &&
+          JSON.stringify(job)===JSON.stringify(prior),mismatch);
+        map.set(body.id,previous);
+      }
     } else {
-      guard(typeof crypto.randomUUID==='function','Обновите браузер для переноса карточек');
-      guard(isDate(body.date) && body.date<=today,'Выберите сегодняшнюю или прошедшую дату');
-      map.set(body.id,project(job,body));
+      guard(job && prior && body.status===job.status && body.identity===job.identity &&
+        JSON.stringify(job)===JSON.stringify(prior),mismatch);
+      guard(typeof crypto.randomUUID==='function','Обновите браузер для изменения карточек');
+      if (body.remove===true) {
+        guard(body.confirmed===true && !body.to,'Подтвердите удаление карточки');
+        deletedAt=[...map.keys()].indexOf(body.id);
+        map.delete(body.id);
+      } else {
+        guard(isDate(body.date) && body.date<=today,'Выберите сегодняшнюю или прошедшую дату');
+        map.set(body.id,project(job,body));
+      }
       token=crypto.randomUUID();
     }
     doc.schema=2;
@@ -314,7 +331,7 @@ export async function request(path,body) {
     delete doc.conflicts;
     validateDocument(doc);
     const updatedSha=await save(state);
-    undoable=token && {token,id:body.id,sha:updatedSha,previous:job,until:performance.now()+11000};
+    undoable=token && {token,id:body.id,sha:updatedSha,previous:job,deletedAt,until:performance.now()+11000};
   }
   if (seq===readNumber && ready) {
     displayed=map;

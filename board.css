@@ -118,8 +118,12 @@ time {white-space:nowrap;line-height:1.6}
 .topic {margin-top:3px;color:#64707d;line-height:1.32;font-size:12.5px}
 .meta,.line {gap:4px 10px;flex-wrap:wrap}
 .meta {margin-top:8px}
-.place {gap:4px}
-.pay {color:#556879}
+.place,.pay {display:flex;align-items:flex-start;gap:5px;min-width:0}
+.meta:has(.pay) .place,.line:has(.pay) .place {flex:1 1 0}
+.place svg,.pay svg {margin-top:1px}
+.pay {flex:0 0 100%;color:#425969}
+.pay svg {color:#22745f;margin-inline-end:-1px}
+.pay span {overflow-wrap:anywhere;min-width:0}
 .score {color:#4b5e74;background:#f1f3f7;border-radius:5px;padding:1px 5px;margin-left:auto;font-weight:600}
 .score.good {color:#116446;background:#e1f4e9}
 .score span {font-weight:450;opacity:.85}
@@ -155,17 +159,18 @@ time {white-space:nowrap;line-height:1.6}
 table {border-spacing:0;width:100%;text-align:left;min-width:1100px;font-size:13px;table-layout:fixed}
 th,td {padding:11px 14px;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid #e6eaee}
 th {position:sticky;top:0;background:#f8f9fa;font-size:12px;color:#546271;font-weight:590;z-index:1}
-th:nth-child(1){width:19%}
+th:nth-child(1){width:23%}
 th:nth-child(2){width:24%}
 th:nth-child(3){width:154px}
 th:nth-child(4){width:135px}
-th:nth-child(5){width:25%}
+th:nth-child(5){width:24%}
+th:nth-child(6){width:83px}
 tr:hover td {background:#f8fbfc}
 td .logo {height:21px;width:21px;border-radius:6px;font-size:12px}
 td .company strong {font-size:13.5px}
-td .line {margin-top:4px}
+td .line {margin-top:5px}
 td .job {font-size:13px}
-td .pay,td .wait {display:block;width:fit-content;margin:3px 0}
+td .wait {display:block;width:fit-content;margin:3px 0}
 td .people {padding:0;margin:0;border:none}
 td:nth-child(4) {font-size:12px;color:var(--muted)}
 .badge {width:max-content;background:var(--tint);color:var(--accent);font-weight:550;gap:5px;border-radius:7px;font-size:12px;padding:5px 7px}
@@ -187,6 +192,9 @@ input[type=date] {border:1px solid #d3dae0;border-radius:6px;padding:6px}
 .actions {margin-top:22px;justify-content:flex-end;gap:8px}
 .actions button {font-size:13px;padding:0 15px}
 .actions .primary {background:var(--deep);color:white;border-color:var(--deep)}
+.deleting .primary {background:#af3941;border-color:#af3941}
+.deleting .primary:hover {background:#942931}
+.state option[value="remove"] {color:#af3941}
 @media(max-height:780px) {
   .top {padding:10px 0 6px}
   .filters {min-height:41px}
