@@ -1,4 +1,4 @@
-import { stages, submitted } from './stages.js?v=f45cf7388e81';
+import { stages, submitted, rejectionReasons } from './stages.js?v=a1a3cbdd9903';
 
 const owner = 'axmadjan-777';
 const ownerId = 101251032;
@@ -175,7 +175,8 @@ function project(job, op) {
   const sent = submitted.includes(op.to) || (job.sent && op.to === 'Discarded');
   const applied = sent ? (first ? op.applied : job.applied) : '';
   guard(!applied || applied <= op.date, 'Дата события раньше отклика');
-  return {...job, status:op.to, sent, applied, event:op.to === 'Applied' ? applied : op.date, outcome:''};
+  const outcome=op.to==='Rejected' && rejectionReasons.includes(op.reason) ? op.reason : '';
+  return {...job, status:op.to, sent, applied, event:op.to === 'Applied' ? applied : op.date, outcome};
 }
 
 function projection(doc) {
@@ -323,6 +324,7 @@ export async function request(path,body) {
         map.delete(body.id);
       } else {
         guard(isDate(body.date) && body.date<=today,'Выберите сегодняшнюю или прошедшую дату');
+        if (body.to==='Rejected') guard(rejectionReasons.includes(body.reason),'Выберите причину отказа');
         map.set(body.id,project(job,body));
       }
       token=crypto.randomUUID();

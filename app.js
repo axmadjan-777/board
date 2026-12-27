@@ -1,6 +1,6 @@
-import { start, request } from './cloud.js?v=f45cf7388e81';
+import { start, request } from './cloud.js?v=a1a3cbdd9903';
 await start();
-import { stages as trackerStages, groups as trackerGroups, submitted, active } from './stages.js?v=f45cf7388e81';
+import { stages as trackerStages, groups as trackerGroups, submitted, active, rejectionReasons } from './stages.js?v=a1a3cbdd9903';
 const stages=Object.fromEntries(Object.entries(trackerStages).filter(([key])=>key!=='SKIP'));
 const groups=trackerGroups.map(group=>group.filter(key=>Object.hasOwn(stages,key)));
 
@@ -50,6 +50,17 @@ function link(href, content, title, cls='') {
 }
 const main = $('main');
 const dialog = $('#move');
+const rejection = $('#rejection');
+for (const reason of rejectionReasons) {
+  const label=document.createElement('label');
+  const option=document.createElement('input');
+  option.type='radio';
+  option.name='reason';
+  option.value=reason;
+  option.required=true;
+  label.append(option,reason);
+  rejection.append(label);
+}
 let jobs = [], today = '', view = 'board', scope = 'all';
 let dragging, pending, saving, lastUndo, timer, version = '', serial = 0;
 const date = d => /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8)+'.'+d.slice(5,7)+(today.slice(0,4)!==d.slice(0,4) ? '.'+d.slice(2,4):'') : '';
@@ -426,6 +437,9 @@ $('#refresh').onclick=()=>refresh(true);
 
 function move(job,to,chooseDate=false) {
   if (saving || !job || !to || to===job.status) return;
+  const rejecting=to==='Rejected';
+  rejection.hidden=rejection.disabled=!rejecting;
+  for (const option of rejection.elements) option.checked=false;
   dialog.classList.toggle('deleting',to==='remove');
   if (to==='remove') {
     pending={job,to};
@@ -440,9 +454,9 @@ function move(job,to,chooseDate=false) {
   }
   const first = !job.sent && submitted.includes(to);
   const reverse = job.sent && to==='Evaluated';
-  if (!first && !reverse && !chooseDate && to!=='Hired') return save(job,{to,date:today});
+  if (!first && !reverse && !chooseDate && !rejecting && to!=='Hired') return save(job,{to,date:today});
   pending={job,to,first};
-  $('#modal-heading').textContent = first ? 'Отклик уже отправлен?' : reverse ? 'Убрать из отправленных?' : 'Сменить статус';
+  $('#modal-heading').textContent = first ? 'Отклик уже отправлен?' : reverse ? 'Убрать из отправленных?' : rejecting ? 'Отметить отказ' : 'Сменить статус';
   $('#target').textContent=job.company+' · '+job.role+'\n'+stages[job.status]+' → '+stages[to];
   $('#submission').hidden=!first;
   $('#event').hidden=first && to==='Applied';
@@ -466,8 +480,10 @@ dialog.querySelector('form').onsubmit=e=>{
     return save(job,{remove:true,confirmed:true});
   }
   const date=$('#on').disabled?$('#sentOn').value:$('#on').value;
+  const reason=to==='Rejected' ? e.currentTarget.elements.reason.value : undefined;
+  if (to==='Rejected' && !rejectionReasons.includes(reason)) return;
   dialog.close();
-  save(job,{to,date,confirmed:first,applied:first?$('#sentOn').value:undefined});
+  save(job,{to,date,reason,confirmed:first,applied:first?$('#sentOn').value:undefined});
 };
 main.addEventListener('change',e=>{
   if (!e.target.dataset.move) return;

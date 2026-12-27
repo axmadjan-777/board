@@ -8,9 +8,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f5f4">
   <title>Вакансии</title>
-  <link rel="stylesheet" href="./board.css?v=f45cf7388e81">
-  <link rel="stylesheet" href="./cloud.css?v=f45cf7388e81">
-  <script type="module" src="./app.js?v=f45cf7388e81"></script>
+  <link rel="stylesheet" href="./board.css?v=a1a3cbdd9903">
+  <link rel="stylesheet" href="./cloud.css?v=a1a3cbdd9903">
+  <script type="module" src="./app.js?v=a1a3cbdd9903"></script>
 </head>
 <body class="locked">
   <a class="skip" href="#vacancies">К вакансиям</a>
@@ -79,6 +79,9 @@
     <form>
       <h2 id="modal-heading">Сменить статус</h2>
       <div id="target"></div>
+      <fieldset id="rejection" hidden disabled>
+        <legend>Причина отказа</legend>
+      </fieldset>
       <label id="submission">Дата отправки отклика<input type="date" id="sentOn" name="sentOn"></label>
       <label id="event">Дата смены статуса<input type="date" id="on" name="on"></label>
       <div class="actions"><button id="cancel" type="button">Отмена</button><button class="primary" type="submit">Сохранить</button></div>

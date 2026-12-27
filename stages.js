@@ -12,4 +12,11 @@ export const stages = {
 };
 export const active = ['Applied', 'Responded', 'Assessment', 'Interview', 'Offer'];
 export const submitted = [...active, 'Hired', 'Rejected'];
+export const rejectionReasons = [
+  'Выбрали другого кандидата',
+  'Не подошёл опыт',
+  'Не подошла локация',
+  'Вакансию закрыли',
+  'Причину не указали',
+];
 export const groups = [['Evaluated'], ['Applied'], ['Responded', 'Assessment', 'Interview', 'Offer', 'Hired'], ['Rejected', 'SKIP', 'Discarded']];
