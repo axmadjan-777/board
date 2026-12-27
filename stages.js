@@ -36,3 +36,42 @@ export function withStatus(job, change) {
   return {...job, status:to, sent, applied, event:to === 'Applied' ? applied : date, outcome};
 }
 export const groups = [['Evaluated'], ['Applied'], ['Responded', 'Assessment', 'Interview', 'Offer', 'Hired'], ['Rejected', 'SKIP', 'Discarded']];
+
+export const invitationLabels = {
+  unknown: 'Не проверено',
+  not_sent: 'Не приглашал',
+  pending: 'Жду принятия',
+  accepted: 'В контактах',
+  accepted_messaged: 'В контактах, уже общались',
+  no_pending: 'Нет активного приглашения',
+};
+export const messageLabels = {
+  not_sent: 'Не отправлено',
+  sent: 'Отправлено',
+  waiting: 'Жду ответа',
+  replied: 'Ответили',
+};
+export function isLinkedIn(p) {
+  return p.status !== 'email' && !/^https?:\/\/t\.me\//i.test(p.url);
+}
+// A position alone is not a stable identifier if contacts were reordered.
+export function contactKey(p) {
+  return JSON.stringify([p.name, p.url, p.email, p.status, p.message, p.thread]);
+}
+export function withContact(job, change) {
+  const {index, before, status, message} = change.contact ?? {};
+  const person = Number.isSafeInteger(index) && job.people[index];
+  if (!person || contactKey(person) !== before) {
+    throw new Error('Контакт изменился. Обновите доску и повторите');
+  }
+  if (typeof status !== 'string' || typeof message !== 'string' ||
+      (isLinkedIn(person) ? !Object.hasOwn(invitationLabels, status) : status !== person.status) ||
+      (message !== '' && !Object.hasOwn(messageLabels, message))) {
+    throw new Error('Проверьте статус контакта');
+  }
+  const updated = {...person, status};
+  if (message) updated.message = message;
+  else delete updated.message;
+  if (isLinkedIn(person) && status === 'accepted' && message && message !== 'not_sent') updated.status = 'accepted_messaged';
+  return {...job, people: job.people.map((p, i) => i === index ? updated : p)};
+}

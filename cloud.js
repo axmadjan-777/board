@@ -1,4 +1,4 @@
-import { stages, submitted, normalizeReason, withStatus } from './stages.js?v=0d53061c906a';
+import { stages, submitted, normalizeReason, withStatus, withContact } from './stages.js?v=b704be253ebd';
 
 const owner = 'axmadjan-777';
 const ownerId = 101251032;
@@ -326,7 +326,10 @@ async function apply(state,body,prior,seq) {
       guard(job && prior && body.status===job.status && body.identity===job.identity &&
         JSON.stringify(job)===JSON.stringify(prior),mismatch);
       guard(typeof crypto.randomUUID==='function','Обновите браузер для изменения карточек');
-      if (body.remove===true) {
+      if (body.contact) {
+        guard(!body.remove && !body.to,'Проверьте изменение контакта');
+        map.set(body.id,withContact(job,body));
+      } else if (body.remove===true) {
         guard(body.confirmed===true && !body.to,'Подтвердите удаление карточки');
         deletedAt=[...map.keys()].indexOf(body.id);
         map.delete(body.id);

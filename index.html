@@ -8,9 +8,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f5f4">
   <title>Вакансии</title>
-  <link rel="stylesheet" href="./board.css?v=0d53061c906a">
-  <link rel="stylesheet" href="./cloud.css?v=0d53061c906a">
-  <script type="module" src="./app.js?v=0d53061c906a"></script>
+  <link rel="stylesheet" href="./board.css?v=b704be253ebd">
+  <link rel="stylesheet" href="./cloud.css?v=b704be253ebd">
+  <script type="module" src="./app.js?v=b704be253ebd"></script>
 </head>
 <body class="locked">
   <a class="skip" href="#vacancies">К вакансиям</a>
@@ -52,12 +52,19 @@
             <option value="with">Есть контакт</option>
             <option value="none">Нет контакта</option>
             <option value="email">Есть адрес почты</option>
-            <option value="pending">Жду принятия</option>
-            <option value="not_sent">Не приглашал</option>
-            <option value="no_pending">Нет активного инвайта</option>
-            <option value="accepted">В контактах</option>
-            <option value="wrote">Написал об отклике</option>
-            <option value="unwritten">Не писал об отклике</option>
+            <optgroup label="Сообщение об отклике">
+              <option value="unwritten">Не отправлено</option>
+              <option value="wrote">Отправлено</option>
+              <option value="waiting">Жду ответа</option>
+              <option value="replied">Ответили</option>
+            </optgroup>
+            <optgroup label="LinkedIn">
+              <option value="pending">Жду принятия</option>
+              <option value="not_sent">Не приглашал</option>
+              <option value="no_pending">Нет активного приглашения</option>
+              <option value="accepted">В контактах</option>
+              <option value="unknown">Не проверено</option>
+            </optgroup>
           </select>
         </label>
         <label class="choice" title="Сортировка">
@@ -86,6 +93,25 @@
       <label id="submission">Дата отправки отклика<input type="date" id="sentOn" name="sentOn"></label>
       <label id="event">Дата смены статуса<input type="date" id="on" name="on"></label>
       <div class="actions"><button id="cancel" type="button">Отмена</button><button class="primary" type="submit">Сохранить</button></div>
+    </form>
+  </dialog>
+  <dialog id="edit-contact" aria-labelledby="contact-name" aria-describedby="contact-company">
+    <form>
+      <h2 id="contact-name"></h2>
+      <p id="contact-company"></p>
+      <fieldset>
+        <legend>Сообщение об отклике</legend>
+        <div id="message-options"></div>
+        <button type="button" id="clear-message">Снять отметку</button>
+      </fieldset>
+      <label id="invitation-field">Приглашение в LinkedIn
+        <select id="invitation"></select>
+      </label>
+      <p class="contact-help">Доска не отправляет сообщения и приглашения.</p>
+      <div class="actions">
+        <button id="cancel-contact" type="button">Отмена</button>
+        <button class="primary" type="submit" disabled>Сохранить</button>
+      </div>
     </form>
   </dialog>
 </body>

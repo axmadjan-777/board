@@ -155,11 +155,16 @@ time {white-space:nowrap;line-height:1.6}
 .person:has(.routes)+.person {margin-top:2px}
 .channel {display:inline-grid;place-items:center;flex:none;color:white;background:#426e89;border-radius:2px;width:13px;height:13px}
 .channel.tg {border-radius:50%}
-.connection {margin-left:auto;font-size:12px;color:var(--muted)}
-.connection.sent {color:#116c53}
-.connection.unwritten,.connection.accepted {color:#895319}
-.connection.telegram-pending {color:#3a67a3}
-.connection.pending {color:#975210;font-weight:520}
+.connection {
+  margin-left:auto;max-width:100%;min-height:25px;padding:3px 6px;border-radius:6px;gap:4px;
+  font-size:12px;line-height:1.3;white-space:normal;text-align:left;color:#53645f;background:#f0f3f2;
+}
+.connection svg {opacity:.78}
+.connection:hover {box-shadow:inset 0 0 0 1px currentColor}
+.connection.sent {color:#155a89;background:#eaf3fb}
+.connection.replied {color:#10664a;background:#def3e8}
+.connection.pending,.connection.waiting {color:#884c0c;background:#fff2da}
+.connection.not_sent {color:#743e33;background:#f9eee9}
 .outcome {align-items:baseline;gap:5px;font-weight:500;font-size:13px;margin-top:6px;color:var(--accent)}
 .outcome svg {align-self:flex-start;margin-top:2px}
 .moving,.moving article {cursor:grabbing;user-select:none}
@@ -220,6 +225,28 @@ input[type=date],#customReason {border:1px solid #d3dae0;border-radius:6px;paddi
 .deleting .primary {background:#af3941;border-color:#af3941}
 .deleting .actions .primary:hover {background:#942931}
 .state option[value="remove"] {color:#af3941}
+#edit-contact {overflow-wrap:anywhere}
+#contact-company {margin:4px 0 20px;font-size:13px;color:var(--muted)}
+#edit-contact fieldset {border:0;min-width:0;margin:0;padding:0;position:relative}
+#edit-contact legend,#invitation-field {padding:0;font-size:13px;font-weight:620}
+#message-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0 0}
+#message-options label {
+  justify-content:start;flex-wrap:nowrap;gap:8px;min-height:42px;padding:7px 10px;margin:0;
+  background:white;border:1px solid var(--line);border-radius:7px;cursor:pointer;
+}
+#message-options label:hover {background:var(--canvas)}
+#message-options label:has(:checked) {background:#e8f5ee;color:var(--deep);border-color:#388268;font-weight:600}
+#message-options input {width:15px;height:15px;margin:0;accent-color:var(--deep);flex:none;cursor:pointer}
+#clear-message {display:block;margin:5px 0 0 auto;color:var(--deep);font-size:12.5px;min-height:28px;padding:0 2px}
+#clear-message:enabled:hover {text-decoration:underline}
+#clear-message:disabled {visibility:hidden}
+#invitation-field {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin:8px 0 0}
+#invitation {
+  position:static;opacity:1;appearance:auto;width:100%;min-width:0;height:40px;padding:0 9px;
+  border:1px solid #d2dcd8;border-radius:7px;font-size:14px;font-weight:400;
+}
+.contact-help {color:var(--muted);font-size:12.5px;margin-top:16px}
+#edit-contact .primary:disabled {cursor:default;background:var(--hover);color:#64726d;border-color:transparent}
 @media(max-height:780px) {
   .top {padding:9px 0 4px}
   .filters {min-height:40px}
@@ -310,6 +337,7 @@ input[type=date],#customReason {border:1px solid #d3dae0;border-radius:6px;paddi
   #toast {width:max-content;gap:8px;padding:10px 12px;bottom:max(15px,env(safe-area-inset-bottom))}
   dialog {padding:20px}
   dialog label {flex-wrap:wrap;gap:6px}
+  #invitation {font-size:16px}
   input[type=date],#customReason {font-size:16px}
   .actions button {height:40px}
 }
@@ -325,6 +353,9 @@ input[type=date],#customReason {border:1px solid #d3dae0;border-radius:6px;paddi
   #view button {padding:6px}
 }
 @media(max-width:359px) {
+  #message-options {grid-template-columns:1fr}
+  #edit-contact {padding:16px}
+  #invitation {font-size:14px}
   :root {--pad:9px}
   #scopes button {gap:3px}
   #scopes {gap:6px}
@@ -335,6 +366,7 @@ input[type=date],#customReason {border:1px solid #d3dae0;border-radius:6px;paddi
 @media(hover:none) {
   .lane button:enabled .zoom {opacity:1}
   .profile,.address,.routes .profile,.routes .mini {min-height:28px}
+  .connection {min-height:32px}
   .routes {gap:10px}
   .routes .address {align-items:center}
   .address svg {align-self:center;margin:0}

@@ -1,6 +1,7 @@
-import { start, request } from './cloud.js?v=0d53061c906a';
+import { start, request } from './cloud.js?v=b704be253ebd';
 await start();
-import { stages as trackerStages, groups as trackerGroups, submitted, active, rejectionReasons, otherReason, reasonLimit, normalizeReason, withStatus } from './stages.js?v=0d53061c906a';
+import { stages as trackerStages, groups as trackerGroups, submitted, active, rejectionReasons, otherReason,
+  reasonLimit, normalizeReason, withStatus, invitationLabels, messageLabels, isLinkedIn, contactKey, withContact } from './stages.js?v=b704be253ebd';
 const stages=Object.fromEntries(Object.entries(trackerStages).filter(([key])=>key!=='SKIP'));
 const groups=trackerGroups.map(group=>group.filter(key=>Object.hasOwn(stages,key)));
 
@@ -50,6 +51,8 @@ function link(href, content, title, cls='') {
 }
 const main = $('main');
 const dialog = $('#move');
+const contactDialog = $('#edit-contact');
+const editing = () => dialog.open || contactDialog.open;
 const rejection = $('#rejection');
 const customReason = $('#customReason');
 customReason.maxLength = reasonLimit;
@@ -99,16 +102,22 @@ for (const [key,[label]] of Object.entries(scopes)) {
   button.innerHTML=(key==='waiting'?'<span class="long">'+label+'</span><span class="short">Жду 7+ дней</span>':label)+'<span class="total"></span>';
   $('#scopes').append(button);
 }
+function messageState(p) {
+  return Object.hasOwn(messageLabels,p.message) ? p.message : '';
+}
 function contactFilter(j) {
   const filter = $('#contact').value;
   if (!filter) return true;
   if (filter === 'with') return !!j.people.length;
   if (filter === 'none') return !j.people.length;
-  return j.people.some(p => {
-    if (filter === 'email') return addresses(p).length>0;
+  return contactRows(j.people).some(({person:p,emails}) => {
+    if (filter === 'email') return emails.size>0;
+    const state=messageState(p);
+    if (filter === 'wrote') return state==='sent';
+    if (filter === 'unwritten') return state==='not_sent' || (!state && p.status==='accepted');
+    if (filter === 'waiting' || filter === 'replied') return state===filter;
+    if (!isLinkedIn(p)) return false;
     if (filter === 'accepted') return p.status.startsWith('accepted');
-    if (filter === 'wrote') return p.message === 'sent';
-    if (filter === 'unwritten') return p.message === 'not_sent' || (p.status === 'accepted' && !p.message);
     return p.status === filter;
   });
 }
@@ -185,16 +194,22 @@ function emailLink(address) {
     icon('mail',13)+'<span dir="ltr">'+esc(address)+'</span></a>';
 }
 
-function contact({person:p,emails,threads}) {
+function contactLabel(p) {
+  const state=messageState(p);
+  if (state) return messageLabels[state];
+  if (!isLinkedIn(p)) return p.status==='pending' ? 'Ожидание' : 'Без отметки';
+  if (p.status==='accepted_messaged') return 'Переписка';
+  if (p.status==='no_pending') return 'Нет инвайта';
+  return invitationLabels[p.status] ?? invitationLabels.unknown;
+}
+
+function contact({person:p,emails,threads}, index) {
   const telegram = /^https?:\/\/t\.me\//.test(p.url);
-  const labels = {
-    unknown:'Не проверено', pending: telegram ? 'Ожидание' : 'Жду принятия', no_pending:'Нет инвайта',
-    not_sent:'Не приглашал', accepted:'В контактах', accepted_messaged:'Переписка', email:'',
-  };
-  const cls = p.status==='pending' ? (telegram ? 'telegram-pending' : 'pending')
-    : p.message==='sent' ? 'sent' : p.message==='not_sent' ? 'unwritten' : p.status;
-  const label = cls==='sent' ? 'Написал об отклике' : cls==='unwritten' ? 'Об отклике не писал' : labels[p.status] ?? labels.unknown;
-  const hint = [p.title,p.context,p.since && 'В контактах с '+date(p.since),p.note,p.description].filter(Boolean).join(' · ');
+  const state=messageState(p);
+  const cls=state || (p.status==='pending'?'pending':'unset');
+  const label=contactLabel(p);
+  const hint = [p.title,p.context,isLinkedIn(p) && invitationLabels[p.status],
+    p.since && 'В контактах с '+date(p.since),p.note,p.description].filter(Boolean).join(' · ');
   const name = emails.has(p.name.trim().toLowerCase()) ? '' : esc(p.name)+(p.lookup ? ' (поиск)' : '');
   const glyph = telegram ? '<b aria-hidden="true" class="channel tg">'+icon('arrow',10)+'</b>' :
     '<svg class="channel" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">'+
@@ -204,7 +219,9 @@ function contact({person:p,emails,threads}) {
     ? link(p.url,glyph+(emails.size ? '' : '<span>'+name+'</span>'),platform+' · '+p.name+(p.lookup?' (поиск)':''),'profile') : '';
   const thread=[...threads].map(url=>link(url,icon('Responded',15),'Переписка · '+p.name,'mini')).join('');
   const who = (emails.size || !profile ? name : profile) + (!emails.size ? thread : '');
-  const status=label ? '<span class="connection '+esc(cls)+'">'+esc(label)+'</span>' : '';
+  const status='<button type="button" class="connection '+cls+'" data-person="'+index+'" aria-haspopup="dialog" '+
+    'aria-label="Статус контакта · '+esc(p.name)+' · '+esc(label)+'" title="Изменить статус контакта">'+
+    esc(label)+icon('chevron',12)+'</button>';
   const routes=emails.size ? '<div class="routes">'+profile+[...emails.values()].map(emailLink).join('')+thread+'</div>' : '';
   return '<div class="person" title="'+esc(hint)+'">'+
     (who ? '<span class="who">'+who+'</span>' : '')+
@@ -213,7 +230,7 @@ function contact({person:p,emails,threads}) {
 
 function contacts(j) {
   if (!j.people.length) return '';
-  return '<div class="people">'+contactRows(j.people).map(contact).join('')+'</div>';
+  return '<div class="people">'+contactRows(j.people).map(row=>contact(row,j.people.indexOf(row.person))).join('')+'</div>';
 }
 function pay(j) {
   const parts = [];
@@ -355,7 +372,8 @@ function render(keep=false,changed) {
     const el=$(selector);
     return [selector,el?.scrollLeft || 0,el?.scrollTop || 0];
   }) : [];
-  const {focus,move}=document.activeElement.dataset;
+  const {focus,move,person}=document.activeElement.dataset;
+  const contactJob=document.activeElement.closest('[data-id]')?.dataset.id;
   const stage = $('#stage').value;
   const terms = norm($('#search').value.trim()).split(/\s+/).filter(Boolean);
   const matched = jobs.filter(j=>contactFilter(j) && matches(j,terms));
@@ -393,6 +411,10 @@ function render(keep=false,changed) {
   if (keep) for (const el of $$('.cards')) el.scrollTop = pos.get(el.parentElement.dataset.stage)||0;
   if (focus) $('[data-focus="'+focus+'"]')?.focus({preventScroll:keep});
   if (keep && move) $('[data-move="'+move+'"]')?.focus({preventScroll:true});
+  if (keep && person) {
+    const target=$('[data-id="'+contactJob+'"] [data-person="'+person+'"]');
+    (target || $('#contact')).focus({preventScroll:true});
+  }
 }
 
 function setScope(value) {
@@ -425,6 +447,11 @@ function clearFilters() {
 $('#clear').onclick=clearFilters;
 main.addEventListener('click',e=>{
   if (e.target.closest('#reset')) return clearFilters();
+  const button=e.target.closest('[data-person]');
+  if (button) {
+    const job=jobs.find(j=>j.id===Number(button.closest('[data-id]').dataset.id));
+    return editContact(job,Number(button.dataset.person));
+  }
   const stage=e.target.closest('[data-focus]')?.dataset.focus;
   if (stage) {
     $('#stage').value=$('#stage').value===stage?'':stage;
@@ -434,7 +461,7 @@ main.addEventListener('click',e=>{
 $('#search').oninput = () => render();
 for (const el of $$('.choice select')) el.onchange=()=>render();
 document.addEventListener('keydown',e=>{
-  if (dialog.open || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,select')) return;
+  if (editing() || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,select')) return;
   if (e.key==='/') {e.preventDefault(); $('#search').focus();}
   if (e.key==='Escape') reset();
 });
@@ -477,11 +504,11 @@ function showChanges(changed) {
   }
 }
 async function refresh(manual=false) {
-  if (saving || dialog.open || dragging) return;
+  if (saving || editing() || dragging) return;
   const seq=++serial;
   try {
     const data=await request('/jobs');
-    if (seq!==serial || saving || dialog.open || dragging) return;
+    if (seq!==serial || saving || editing() || dragging) return;
     accept(data);
     error();
     if (manual) notice('Данные обновлены');
@@ -492,13 +519,16 @@ function save(job,change,restore) {
   $('#toast').hidden=true;
   lastUndo=undefined;
   const index=restore?.index ?? jobs.findIndex(j=>j.id===job.id);
-  const after=restore ? restore.previous : change.remove ? null : withStatus(job,change);
-  queue.push({job,change,after,index,expected:restore?.deleted ? undefined : job});
+  const after=restore ? restore.previous : change.remove ? null
+    : change.contact ? withContact(job,change) : withStatus(job,change);
+  const person=change.contact?.index ?? restore?.person;
+  queue.push({job,change,after,index,person,expected:restore?.deleted ? undefined : job});
   showChanges(job.id);
   const el=main.querySelector('[data-id="'+job.id+'"]');
   if (el) {
-    el.scrollIntoView({block:'nearest',inline:'nearest'});
-    el.classList.add('flash');
+    const target=el.querySelector('[data-person="'+person+'"]') || el;
+    target.scrollIntoView({block:'nearest',inline:'nearest'});
+    target.classList.add('flash');
   }
   if (!saving) flush();
 }
@@ -517,7 +547,7 @@ async function flush() {
   const warnings=[];
   try {
     while (queue.length) {
-      const {job,change,index,expected}=queue[0];
+      const {job,change,index,expected,person}=queue[0];
       let data;
       try {
         data=await request('/move',{id:job.id,identity:job.identity,status:job.status,...change},expected);
@@ -539,8 +569,9 @@ async function flush() {
       if (data.warning) warnings.push(job.company+' · '+data.warning);
       if (!queue.length) {
         const updated=confirmedJobs.find(j=>j.id===job.id);
-        const message=updated ? updated.company+' → '+stages[updated.status] : job.company+' · Карточка удалена';
-        notice(message, data.token ? {job:updated || job,undo:data.token,previous:job,index,deleted:!updated} : undefined);
+        const message=person!==undefined ? job.people[person].name+' · '+(change.undo?'Изменение отменено':'Статус сохранён')
+          : updated ? updated.company+' → '+stages[updated.status] : job.company+' · Карточка удалена';
+        notice(message, data.token ? {job:updated || job,undo:data.token,previous:job,index,person,deleted:!updated} : undefined);
       }
     }
     error(warnings.join(' · '));
@@ -556,6 +587,64 @@ window.addEventListener('beforeunload',e=>{
 $('#undo').onclick=()=>lastUndo && save(lastUndo.job,{undo:lastUndo.undo},lastUndo);
 $('#hide').onclick=()=>$('#toast').hidden=true;
 $('#refresh').onclick=()=>refresh(true);
+
+const contactForm=contactDialog.querySelector('form');
+const invitation=$('#invitation');
+const contactSave=contactDialog.querySelector('.primary');
+for (const [value,label] of Object.entries(invitationLabels)) invitation.add(new Option(label,value));
+for (const [value,label] of Object.entries(messageLabels)) {
+  const choice=document.createElement('label');
+  const input=document.createElement('input');
+  input.type='radio';
+  input.name='message';
+  input.value=value;
+  choice.append(input,label);
+  $('#message-options').append(choice);
+}
+let contactEdit;
+function editContact(job,index) {
+  const person=job.people[index];
+  contactEdit={job,index,person};
+  $('#contact-name').textContent=person.name;
+  $('#contact-company').textContent=job.company+' · '+job.role;
+  invitation.disabled=$('#invitation-field').hidden=!isLinkedIn(person);
+  invitation.value=person.status;
+  for (const input of contactForm.elements.message) input.checked=input.value===person.message;
+  updateContactForm();
+  contactDialog.showModal();
+  ($('#message-options :checked') || $('#message-options input')).focus();
+}
+function contactChange() {
+  const {index,person}=contactEdit;
+  const status=invitation.disabled ? person.status : invitation.value;
+  return {index,before:contactKey(person),status,message:contactForm.elements.message.value};
+}
+function updateContactForm() {
+  const {job,index}=contactEdit;
+  const contact=contactChange();
+  $('#clear-message').disabled=!contact.message;
+  contactSave.disabled=contactKey(withContact(job,{contact}).people[index])===contact.before;
+}
+contactForm.onchange=updateContactForm;
+$('#clear-message').onclick=()=>{
+  for (const input of contactForm.elements.message) input.checked=false;
+  updateContactForm();
+  $('#message-options input').focus();
+};
+$('#cancel-contact').onclick=()=>contactDialog.close();
+contactForm.onsubmit=e=>{
+  e.preventDefault();
+  if (contactSave.disabled) return;
+  const {job,index}=contactEdit;
+  const current=jobs.find(j=>j.id===job.id);
+  const contact=contactChange();
+  contactDialog.close();
+  if (!current?.people[index] || current.identity!==job.identity ||
+      contactKey(current.people[index])!==contact.before) {
+    return error('Контакт изменился. Откройте его заново');
+  }
+  save(current,{contact});
+};
 
 function move(job,to,chooseDate=false) {
   if (!job || !to || to===job.status) return;
@@ -627,7 +716,7 @@ function endDrag() {
 }
 main.addEventListener('dragstart',e=>{
   const card=e.target.closest('article');
-  if (!card || e.target.closest('a,select')) {e.preventDefault();return;}
+  if (!card || e.target.closest('a,select,button')) {e.preventDefault();return;}
   dragging=jobs.find(j=>j.id===Number(card.dataset.id));
   e.dataTransfer.effectAllowed='move';
   e.dataTransfer.setData('text/plain',String(dragging.id));
