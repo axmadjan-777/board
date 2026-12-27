@@ -1,6 +1,6 @@
-import { start, request } from './cloud.js?v=aea51e0b32a2';
+import { start, request } from './cloud.js?v=f45cf7388e81';
 await start();
-import { stages as trackerStages, groups as trackerGroups, submitted, active } from './stages.js?v=aea51e0b32a2';
+import { stages as trackerStages, groups as trackerGroups, submitted, active } from './stages.js?v=f45cf7388e81';
 const stages=Object.fromEntries(Object.entries(trackerStages).filter(([key])=>key!=='SKIP'));
 const groups=trackerGroups.map(group=>group.filter(key=>Object.hasOwn(stages,key)));
 
@@ -188,16 +188,9 @@ function contact({person:p,emails,threads}) {
     status+routes+'</div>';
 }
 
-function contacts(j, detailed=false) {
-  if (!j.people.length) return detailed ? '<span class="muted">—</span>' : '';
-  const rows=contactRows(j.people);
-  if (detailed || rows.length<=2 || $('#search').value.trim() || $('#contact').value) {
-    return '<div class="people">'+rows.map(contact).join('')+'</div>';
-  }
-  const extra=rows.length-2;
-  return '<div class="people">'+rows.slice(0,2).map(contact).join('')+
-    '<details><summary>'+icon('chevron',14)+'<span>Ещё '+extra+' '+(extra===1?'контакт':extra<5?'контакта':'контактов')+
-    '</span><span>Свернуть</span></summary>'+rows.slice(2).map(contact).join('')+'</details></div>';
+function contacts(j) {
+  if (!j.people.length) return '';
+  return '<div class="people">'+contactRows(j.people).map(contact).join('')+'</div>';
 }
 function pay(j) {
   const parts = [];
@@ -271,7 +264,7 @@ function list(rows) {
       '<td>'+company(j)+'<div class="line">'+place(j)+mail(j)+pay(j)+'</div></td>'+
       '<td><div class="job">'+esc(j.role)+'</div><div class="topic" title="'+esc(j.summary)+'">'+esc(j.topic)+'</div>'+outcome(j)+'</td>'+
       '<td>'+statusControl(j,true)+'</td><td>'+(j.status==='Evaluated'?'Оценка ':'')+eventDate(j)+ageTag(j)+'</td>'+
-      '<td>'+contacts(j,true)+'</td><td>'+(score(j)||'<span class="muted">—</span>')+'</td></tr>').join('')+'</tbody></table></div>';
+      '<td>'+(contacts(j)||'<span class="muted">—</span>')+'</td><td>'+(score(j)||'<span class="muted">—</span>')+'</td></tr>').join('')+'</tbody></table></div>';
 }
 
 // A filtered stage can fill several columns. Its cards occupy one grid row
@@ -289,7 +282,6 @@ function render(keep=false) {
     const el=$(selector);
     return [selector,el?.scrollLeft || 0,el?.scrollTop || 0];
   }) : [];
-  const expanded=keep ? $$('article details[open]').map(el=>el.closest('article').dataset.id) : [];
   const {focus,move}=document.activeElement.dataset;
   const stage = $('#stage').value;
   const terms = norm($('#search').value.trim()).split(/\s+/).filter(Boolean);
@@ -315,10 +307,6 @@ function render(keep=false) {
   if (!jobs.length) main.innerHTML = '<div class="empty"><h2>Нет вакансий</h2></div>';
   else if (!rows.length) main.innerHTML = '<div class="empty">'+icon('search',28)+'<h2>Совпадений нет</h2><button id="reset">Сбросить фильтры</button></div>';
   else main.innerHTML = view==='board' ? board(rows,scope!=='all' || !$('#clear').hidden,matched.filter(scopes[scope][1])) : list(rows);
-  for (const id of expanded) {
-    const details=$('article[data-id="'+id+'"] details');
-    if (details) details.open=true;
-  }
   const cards=$$('.results article');
   // Restore scrolling only after the new grid has its final height.
   if (keep && cards.length) {
@@ -495,7 +483,7 @@ function endDrag() {
 }
 main.addEventListener('dragstart',e=>{
   const card=e.target.closest('article');
-  if (!card || saving || e.target.closest('a,select,summary')) {e.preventDefault();return;}
+  if (!card || saving || e.target.closest('a,select')) {e.preventDefault();return;}
   dragging=jobs.find(j=>j.id===Number(card.dataset.id));
   e.dataTransfer.effectAllowed='move';
   e.dataTransfer.setData('text/plain',String(dragging.id));

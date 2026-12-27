@@ -1,4 +1,4 @@
-import { stages, submitted } from './stages.js?v=aea51e0b32a2';
+import { stages, submitted } from './stages.js?v=f45cf7388e81';
 
 const owner = 'axmadjan-777';
 const ownerId = 101251032;
