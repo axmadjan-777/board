@@ -1,4 +1,4 @@
-import { stages, submitted, rejectionReasons } from './stages.js?v=a1a3cbdd9903';
+import { stages, submitted, normalizeReason, withStatus } from './stages.js?v=0d53061c906a';
 
 const owner = 'axmadjan-777';
 const ownerId = 101251032;
@@ -23,7 +23,7 @@ let credential = '';
 let ready = false;
 let prefetched;
 let undoable;
-let displayed = new Map();
+let current;
 let readNumber = 0;
 
 function guard(ok, message = invalid) {
@@ -33,8 +33,7 @@ function guard(ok, message = invalid) {
 function clearSession() {
   ready = false;
   credential = '';
-  prefetched = undoable = undefined;
-  displayed.clear();
+  prefetched = undoable = current = undefined;
   document.body.classList.add('locked');
   document.body.replaceChildren();
 }
@@ -70,7 +69,7 @@ async function api(path, body) {
     throw new Error(res.status === 401 ? 'Токен недействителен или истёк'
       : 'Проверьте доступ токена к board-store и право Contents → Read and write');
   }
-  if (res.status === 409 || res.status === 422) throw new Error(mismatch);
+  if (res.status === 409 || res.status === 422) throw Object.assign(new Error(mismatch),{status:res.status});
   guard(res.ok, 'GitHub не принял запрос. Обновите доску и попробуйте снова');
   try {
     return await res.json();
@@ -172,11 +171,9 @@ function project(job, op) {
   const first = !job.sent && submitted.includes(op.to);
   if (first) guard(op.confirmed === true && isDate(op.applied) && op.applied <= op.date
     && (op.to !== 'Applied' || op.applied === op.date), 'Подтвердите дату отправки отклика');
-  const sent = submitted.includes(op.to) || (job.sent && op.to === 'Discarded');
-  const applied = sent ? (first ? op.applied : job.applied) : '';
-  guard(!applied || applied <= op.date, 'Дата события раньше отклика');
-  const outcome=op.to==='Rejected' && rejectionReasons.includes(op.reason) ? op.reason : '';
-  return {...job, status:op.to, sent, applied, event:op.to === 'Applied' ? applied : op.date, outcome};
+  const updated=withStatus(job,op);
+  guard(!updated.applied || updated.applied <= op.date, 'Дата события раньше отклика');
+  return updated;
 }
 
 function projection(doc) {
@@ -203,6 +200,7 @@ function mountControls() {
   tools.className='cloud-tools';
   tools.innerHTML='<button id="cloud-state" type="button" aria-live="polite">'+
     '<span data-icon="saved"></span><span data-icon="warning"></span><span class="cloud-label">GitHub</span></button>'+
+    '<span id="cloud-saving" role="status" aria-label="Сохранение в GitHub"><span data-icon="refresh"></span><span class="cloud-label">Сохранение…</span></span>'+
     '<button type="button" id="cloud-out" title="Выйти" aria-label="Выйти"><span data-icon="logout"></span><span class="cloud-label">Выйти</span></button>';
   $('.top .spacer').after(tools);
   $('#cloud-state').onclick=()=>window.open('https://github.com/'+owner+'/'+repo+'/commits/main/board.json','_blank','noopener,noreferrer');
@@ -283,20 +281,30 @@ export async function start() {
   });
 }
 
-// Read the latest version before every move. GitHub rejects stale file SHAs.
-export async function request(path,body) {
+// Writes are serialized by the UI. Reuse the last confirmed SHA for a conditional
+// write. On a conflict, reload once and only reapply to an unchanged card.
+export async function request(path,body,expected) {
   guard(ready,'Войдите заново');
   const seq=++readNumber;
-  const state=(path==='/jobs' && prefetched) || await load();
+  const state=(path==='/jobs' ? prefetched : current) || await load();
   prefetched=undefined;
-  const {doc,sha}=state;
+  try {
+    return await apply(state,body,expected,seq);
+  } catch (e) {
+    if (e.status!==409 || !body || body.undo || !ready) throw e;
+    return apply(await load(),body,expected,seq);
+  }
+}
+
+async function apply(state,body,prior,seq) {
+  const doc={...state.doc};
+  let sha=state.sha;
   let map=projection(doc);
   let token;
   const today=moscowDate.format(new Date());
-  if (path==='/move') {
+  if (body) {
     guard(!doc.conflicts?.length, 'Сначала проверьте конфликты в board.json');
     const job=map.get(body.id);
-    const prior=displayed.get(body.id);
     let deletedAt;
     if (body.undo) {
       guard(undoable && undoable.token===body.undo && undoable.id===body.id &&
@@ -324,7 +332,7 @@ export async function request(path,body) {
         map.delete(body.id);
       } else {
         guard(isDate(body.date) && body.date<=today,'Выберите сегодняшнюю или прошедшую дату');
-        if (body.to==='Rejected') guard(rejectionReasons.includes(body.reason),'Выберите причину отказа');
+        if (body.to==='Rejected') guard(normalizeReason(body.reason),'Укажите причину отказа');
         map.set(body.id,project(job,body));
       }
       token=crypto.randomUUID();
@@ -336,11 +344,11 @@ export async function request(path,body) {
     delete doc.pending;
     delete doc.conflicts;
     validateDocument(doc);
-    const updatedSha=await save(state);
-    undoable=token && {token,id:body.id,sha:updatedSha,previous:job,deletedAt,until:performance.now()+11000};
+    sha=await save({doc,sha});
+    undoable=token && {token,id:body.id,sha,previous:job,deletedAt,until:performance.now()+11000};
   }
   if (seq===readNumber && ready) {
-    displayed=map;
+    current={doc,sha};
     status(doc);
   }
   return {today,jobs:[...map.values()],token};

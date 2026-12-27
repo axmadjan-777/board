@@ -8,9 +8,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f5f4">
   <title>Вакансии</title>
-  <link rel="stylesheet" href="./board.css?v=a1a3cbdd9903">
-  <link rel="stylesheet" href="./cloud.css?v=a1a3cbdd9903">
-  <script type="module" src="./app.js?v=a1a3cbdd9903"></script>
+  <link rel="stylesheet" href="./board.css?v=0d53061c906a">
+  <link rel="stylesheet" href="./cloud.css?v=0d53061c906a">
+  <script type="module" src="./app.js?v=0d53061c906a"></script>
 </head>
 <body class="locked">
   <a class="skip" href="#vacancies">К вакансиям</a>
@@ -81,6 +81,7 @@
       <div id="target"></div>
       <fieldset id="rejection" hidden disabled>
         <legend>Причина отказа</legend>
+        <input type="text" id="customReason" aria-label="Своя причина отказа" placeholder="Напишите причину отказа" autocomplete="off" required hidden disabled>
       </fieldset>
       <label id="submission">Дата отправки отклика<input type="date" id="sentOn" name="sentOn"></label>
       <label id="event">Дата смены статуса<input type="date" id="on" name="on"></label>

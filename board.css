@@ -162,7 +162,7 @@ time {white-space:nowrap;line-height:1.6}
 .connection.pending {color:#975210;font-weight:520}
 .outcome {align-items:baseline;gap:5px;font-weight:500;font-size:13px;margin-top:6px;color:var(--accent)}
 .outcome svg {align-self:flex-start;margin-top:2px}
-.moving * {cursor:grabbing!important;user-select:none}
+.moving,.moving article {cursor:grabbing;user-select:none}
 .moving .vacant h2 {background:var(--tint);color:var(--accent)}
 .dragged {opacity:.33}
 .lane.over {box-shadow:0 0 0 2px var(--accent),0 0 0 5px var(--tint);background:var(--tint)}
@@ -196,7 +196,9 @@ td:nth-child(4) {font-size:12px;color:var(--muted)}
 #toast span,#error,#target {overflow-wrap:anywhere}
 #hide {margin-left:auto;padding:5px}
 #error {background:#fff1dc;color:#834915;padding:9px var(--pad);font-size:13px}
-.saving main {opacity:.75;pointer-events:none}
+.saving #refresh {opacity:.55;cursor:progress}
+.saving #cloud-saving svg,body.saving:not(:has(.cloud-tools)) #refresh svg {animation:spin 1s linear infinite}
+@keyframes spin {to {transform:rotate(360deg)}}
 dialog {width:min(410px,95vw);color:var(--ink);border:none;border-radius:12px;padding:22px 24px;box-shadow:0 16px 70px #11232630;overscroll-behavior:contain}
 dialog::backdrop {background:#15263460}
 dialog h2 {font-size:19px;letter-spacing:-.4px}
@@ -207,8 +209,10 @@ dialog label {display:flex;align-items:center;justify-content:space-between;gap:
 #rejection label {justify-content:start;flex-wrap:nowrap;gap:10px;min-height:38px;margin:0;padding:7px 9px;border-radius:6px;font-size:14px;cursor:pointer}
 #rejection label:hover {background:var(--canvas)}
 #rejection label:has(:checked) {background:var(--hover);color:var(--deep);font-weight:550}
-#rejection input {width:16px;height:16px;flex:none;margin:0;accent-color:var(--deep);cursor:pointer}
-input[type=date] {border:1px solid #d3dae0;border-radius:6px;padding:6px}
+#rejection input[type=radio] {width:16px;height:16px;flex:none;margin:0;accent-color:var(--deep);cursor:pointer}
+input[type=date],#customReason {border:1px solid #d3dae0;border-radius:6px;padding:6px}
+#customReason {display:block;width:100%;margin-top:7px;padding:9px 10px;font-size:14px}
+#customReason::placeholder {color:var(--muted)}
 .actions {margin-top:22px;justify-content:flex-end;gap:8px}
 .actions button {font-size:13px;padding:0 15px}
 .actions .primary {background:var(--deep);color:white;border-color:var(--deep)}
@@ -306,7 +310,7 @@ input[type=date] {border:1px solid #d3dae0;border-radius:6px;padding:6px}
   #toast {width:max-content;gap:8px;padding:10px 12px;bottom:max(15px,env(safe-area-inset-bottom))}
   dialog {padding:20px}
   dialog label {flex-wrap:wrap;gap:6px}
-  input[type=date] {font-size:16px}
+  input[type=date],#customReason {font-size:16px}
   .actions button {height:40px}
 }
 @media(max-width:500px) {

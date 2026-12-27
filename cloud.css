@@ -25,7 +25,10 @@ body.locked > :not(#cloud-login) {display:none!important}
 .login-help a {color:#12624f;font-size:13px;font-weight:600}
 .login-help strong {font-weight:550;color:#354657}
 .cloud-tools {display:flex;align-items:center;gap:4px;color:var(--muted);font-size:12.5px}
-.cloud-tools button {border-radius:6px;min-height:36px;padding:4px 8px;gap:6px}
+.cloud-tools button,#cloud-saving {border-radius:6px;min-height:36px;padding:4px 8px;gap:6px}
+.saving #cloud-state,#cloud-saving {display:none}
+.saving #cloud-saving {display:inline-flex;align-items:center;color:var(--deep)}
+#cloud-out:disabled {opacity:.55;cursor:progress}
 .cloud-tools button:hover {background:var(--hover);color:var(--ink)}
 #cloud-state [data-icon=saved] {color:#116c53}
 #cloud-state[data-kind=conflicts] {color:#a73540}
@@ -34,7 +37,7 @@ body.locked > :not(#cloud-login) {display:none!important}
 #cloud-out [data-icon] {display:none}
 @media(max-width:980px) {
   .cloud-tools {gap:0}
-  .cloud-tools button {width:36px;padding:0}
+  .cloud-tools button,#cloud-saving {width:36px;padding:0;justify-content:center}
   .cloud-label {display:none}
   #cloud-out [data-icon] {display:inline-flex}
   .cloud-tools svg {width:18px;height:18px}
