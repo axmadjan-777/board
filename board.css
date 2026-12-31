@@ -385,3 +385,82 @@ input[type=date],#customReason {border:1px solid #d3dae0;border-radius:6px;paddi
   [aria-pressed=true],.lane.over {outline:2px solid Highlight;outline-offset:-2px}
 }
 @media(prefers-reduced-motion:reduce) {* {animation:none!important;transition:none!important}}
+
+/* The two boards share the search field and view switch. */
+.boards,#net-scopes {display:flex;align-items:center}
+.boards {gap:14px;font-size:19px;letter-spacing:-.55px;font-weight:590;white-space:nowrap}
+.boards a {color:var(--muted)}
+.boards a[aria-current] {color:var(--ink);font-weight:710}
+#net-scopes {gap:19px;align-self:stretch;overflow:auto;scrollbar-width:thin}
+#net-scopes button {gap:5px;padding:10px 0 8px;align-self:stretch;color:var(--muted);border-bottom:2px solid transparent}
+#net-scopes button[aria-pressed=true] {border-bottom-color:var(--deep);color:var(--deep);font-weight:640}
+.net-board .lane {height:100%}
+.net-board .lane h2 {align-items:center;gap:8px;padding:0 4px}
+.net-board .lane h2 svg {background:var(--tint);color:var(--accent);padding:4px;width:25px;height:25px;border-radius:7px}
+.net-blank {text-align:center;padding:22px;color:var(--muted);font-size:13px;border:1px dashed #cfdad6;border-radius:9px}
+.net-card {cursor:default;padding:14px;display:grid;align-content:start;gap:7px}
+.net-identity {font-size:15px;line-height:1.32;letter-spacing:-.16px}
+.net-identity svg {color:var(--deep);vertical-align:-1px}
+.net-company {margin-top:3px;color:var(--deep);font-size:13px;font-weight:560}
+.net-role {font-size:13px;color:#425650}
+.net-role:empty {display:none}
+.net-role details {font-size:12px;color:var(--muted);margin-top:5px}
+.net-role summary {cursor:pointer;width:max-content}
+.net-role p {margin-top:6px;line-height:1.5}
+.net-foot {display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;justify-content:space-between;margin-top:3px}
+.net-foot time {font-size:11.5px}
+.net-state {position:relative;display:inline-flex;align-items:center;gap:4px;background:#edf1ef;color:#40534d;font-weight:560;padding:5px 8px;border-radius:7px;font-size:12px}
+.net-state[data-state=pending] {background:#e8f1ff;color:#215595}
+.net-state[data-state=accepted] {background:#ddf4e9;color:#106046}
+.net-state[data-state=accepted_messaged] {background:#eee9fa;color:#5a3f8d}
+.net-state:has(select:enabled):hover {box-shadow:0 0 0 1px currentColor}
+.net-state:has(select:disabled) {opacity:.67}
+.net-list {display:grid;gap:7px}
+.net-list .net-card {margin-bottom:0;align-items:center;grid-template-columns:1fr 1.15fr minmax(295px,.85fr);gap:10px 22px}
+.net-list .net-foot {margin:0}
+.net-grid {display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));align-items:start}
+.net-grid .net-card {margin:0}
+@media(max-width:1110px) {
+  .boards {font-size:17px;gap:10px}
+  .brand {margin-right:0}
+  .top {gap:7px}
+}
+@media(max-width:995px) {
+  #net-scopes {width:100%;border-bottom:1px solid var(--line);font-size:13px}
+  .net-list .net-card {grid-template-columns:1fr 1fr}
+  .net-list .net-foot {grid-column:span 2}
+  .tools .choice:has(#person-state) {margin-right:auto}
+}
+@media(max-width:860px) {
+  #view button {padding:6px 9px}
+  .brand {gap:6px}
+}
+@media(max-width:745px) {
+  .boards {gap:9px;font-size:16px}
+  #view button {padding:6px 8px}
+  .brand>svg {display:none}
+}
+@media(max-width:705px) {
+  .brand {margin-right:auto}
+  .top {gap:6px}
+  #net-scopes {gap:13px;scrollbar-width:none}
+  .net-list .net-card {grid-template-columns:1fr;gap:5px}
+  .net-list .net-foot {grid-column:1}
+  .net-state {padding:8px 9px}
+  .net-role summary {padding-block:3px}
+}
+@media(max-width:455px) {
+  #view button span:last-child {display:none}
+  #view button [data-icon] {display:inline-flex}
+  #view button {width:33px;padding:5px}
+  .boards {font-size:15px}
+  #net-scopes {font-size:12px;gap:11px}
+}
+@media(max-width:365px) {
+  .top {gap:3px}
+  #net-scopes {gap:7px;font-size:11.5px}
+  #net-scopes button {gap:3px}
+  .boards {font-size:14px;gap:5px}
+  #view button {width:29px}
+  .cloud-tools button,#cloud-saving {max-width:31px}
+}

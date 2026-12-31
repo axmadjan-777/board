@@ -51,6 +51,39 @@ export const messageLabels = {
   waiting: 'Жду ответа',
   replied: 'Ответили',
 };
+
+// LinkedIn can return regional hosts, a locale suffix, or encoded profile names.
+export function profileKey(person) {
+  try {
+    const u = new URL(person.url);
+    if (!/(^|\.)linkedin\.com$/i.test(u.hostname)) return '';
+    const match = u.pathname.match(/^\/in\/([^/]+)/i);
+    return match ? decodeURIComponent(match[1]).normalize('NFC').toLowerCase() : '';
+  } catch { return ''; }
+}
+
+// A job always owns its contacts. Name alone is not enough to merge two people.
+export function standaloneVisible(people, jobs) {
+  const seen = new Set(jobs.flatMap(j => j.people).map(profileKey).filter(Boolean));
+  return people.filter(p => {
+    if (p.excluded) return false;
+    const key = profileKey(p);
+    if (key && seen.has(key)) return false;
+    if (key) seen.add(key);
+    return true;
+  });
+}
+
+export function withStandalone(people, jobs, body, today) {
+  const {before, status} = body.person ?? {};
+  const record = people.find(p => JSON.stringify(p) === before);
+  if (!record || !standaloneVisible(people, jobs).includes(record))
+    throw new Error('Контакт изменился. Обновите доску и повторите');
+  if (typeof status !== 'string' || !Object.hasOwn(invitationLabels, status) || status === record.contactStatus)
+    throw new Error('Проверьте статус контакта');
+  const next = {...record, contactStatus:status, checked:today};
+  return people.map(p => p === record ? next : p);
+}
 export function isLinkedIn(p) {
   return p.status !== 'email' && !/^https?:\/\/t\.me\//i.test(p.url);
 }

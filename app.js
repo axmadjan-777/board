@@ -1,7 +1,8 @@
-import { start, request } from './cloud.js?v=b704be253ebd';
+import { start, request } from './cloud.js?v=23d60111ded8';
 await start();
 import { stages as trackerStages, groups as trackerGroups, submitted, active, rejectionReasons, otherReason,
-  reasonLimit, normalizeReason, withStatus, invitationLabels, messageLabels, isLinkedIn, contactKey, withContact } from './stages.js?v=b704be253ebd';
+  reasonLimit, normalizeReason, withStatus, invitationLabels, messageLabels, isLinkedIn, contactKey, withContact,
+  standaloneVisible } from './stages.js?v=23d60111ded8';
 const stages=Object.fromEntries(Object.entries(trackerStages).filter(([key])=>key!=='SKIP'));
 const groups=trackerGroups.map(group=>group.filter(key=>Object.hasOwn(stages,key)));
 
@@ -77,6 +78,7 @@ customReason.oninput=()=>customReason.setCustomValidity(
 );
 let jobs = [], today = '', view = 'board', scope = 'all';
 let confirmedJobs = [], queue = [];
+let network = [], visibleNetwork = [], networkScope = 'all';
 let dragging, pending, saving, lastUndo, timer, version = '', serial = 0;
 const date = d => /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8)+'.'+d.slice(5,7)+(today.slice(0,4)!==d.slice(0,4) ? '.'+d.slice(2,4):'') : '';
 const age = j => j.applied ? Math.floor((Date.parse(today)-Date.parse(j.applied))/86400000) : -1;
@@ -88,7 +90,7 @@ const scopes = {
 };
 function readScope() {
   const key = location.hash.slice(1);
-  return Object.hasOwn(scopes,key) ? key : 'all';
+  return key==='people' || Object.hasOwn(scopes,key) ? key : 'all';
 }
 scope=readScope();
 $('.skip').onclick=e=>{
@@ -102,6 +104,140 @@ for (const [key,[label]] of Object.entries(scopes)) {
   button.innerHTML=(key==='waiting'?'<span class="long">'+label+'</span><span class="short">Жду 7+ дней</span>':label)+'<span class="total"></span>';
   $('#scopes').append(button);
 }
+// The network has its own statuses and never participates in the application pipeline.
+const personLabels={pending:'Жду принятия',accepted:'В контактах',accepted_messaged:'Переписка',
+  not_sent:'Не приглашал',no_pending:'Нет активного приглашения',unknown:'Не проверено'};
+for (const [k,v] of Object.entries(personLabels)) $('#person-state').add(new Option(v,k));
+const networkLanes=[
+  ['pending','Жду принятия','Applied'],['accepted','В контактах','Responded'],
+  ['accepted_messaged','Переписка','Interview'],['other','Остальные','Evaluated'],
+];
+function setupMode(peopleMode) {
+  $('#scopes').hidden=peopleMode;
+  $('#net-scopes').hidden=!peopleMode;
+  $('#stage').closest('label').hidden=peopleMode;
+  $('#contact').closest('label').hidden=peopleMode;
+  $('#person-state').closest('label').hidden=!peopleMode;
+  $('#sort option[value=score]').disabled=peopleMode;
+  $('#sort option[value=score]').hidden=peopleMode;
+  for (const a of $$('.boards a')) {
+    if ((a.hash==='#people')===peopleMode) a.setAttribute('aria-current','page');
+    else a.removeAttribute('aria-current');
+  }
+  const title=peopleMode?'Люди без вакансии':'Вакансии';
+  $('h1').textContent=document.title=title;
+  main.setAttribute('aria-label',title);
+  $('.skip').textContent=peopleMode?'К контактам':'К вакансиям';
+  $('#search').placeholder=peopleMode?'Имя, компания, должность…':'Компания, роль, контакт…';
+}
+function activity(p) {
+  const events=[];
+  if (p.contactStatus==='accepted_messaged') events.push([p.messagedAt,'Написал']);
+  if (p.contactStatus.startsWith('accepted')) events.push([p.connectedOn,'В контактах с']);
+  if (p.contactStatus==='pending') events.push([p.invitedAt,'Приглашение']);
+  events.push([p.checked,'Сверено']);
+  const [stamp,label]=events.find(([stamp])=>stamp)||['',''];
+  return [String(stamp),label];
+}
+function networkCard(p) {
+  const index=visibleNetwork.indexOf(p);
+  const [stamp,label]=activity(p);
+  const href=p.url || (p.linkedinSearch ? 'https://www.linkedin.com/search/results/people/?keywords='+encodeURIComponent(p.name) : '');
+  const heading=link(href,esc(p.name)+' '+icon('arrow',13),'Открыть в LinkedIn · '+p.name);
+  const choices=Object.entries(personLabels).map(([v,s])=>'<option value="'+v+'"'+(p.contactStatus===v?' selected':'')+'>'+s+'</option>').join('');
+  const context=[...new Set([p.targetRole,p.context,p.note].filter(Boolean))].map(s=>'<p>'+esc(s)+'</p>').join('');
+  return '<article class="net-card" data-profile="'+index+'"><div class="net-identity"><strong>'+heading+'</strong>'+
+    (p.company?'<div class="net-company">'+esc(p.company)+'</div>':'')+'</div>'+
+    '<div class="net-role">'+esc(p.title||'')+
+      (context?'<details><summary>Подробнее</summary>'+context+'</details>':'')+'</div>'+
+    '<div class="net-foot"><label class="net-state" data-state="'+esc(p.contactStatus)+'">'+
+    esc(personLabels[p.contactStatus])+icon('chevron',13)+
+    '<select data-standalone="'+index+'" aria-label="Статус · '+esc(p.name)+'"'+(saving?' disabled':'')+'>'+choices+'</select></label>'+
+    (stamp?'<time datetime="'+esc(stamp.slice(0,10))+'">'+label+' '+date(stamp.slice(0,10))+'</time>':'')+'</div></article>';
+}
+function renderNetwork(terms) {
+  const state=$('#person-state').value;
+  const sort=$('#sort').value;
+  const groups=['all',...new Set(visibleNetwork.flatMap(p=>p.groups||[]))];
+  if (!groups.includes(networkScope)) networkScope='all';
+  const base=visibleNetwork.filter(p=>{
+    if (state && state!==p.contactStatus) return false;
+    const search=norm([p.name,p.title,p.company,p.context,p.note,p.targetRole,p.url,...(p.groups||[])].join(' '));
+    return terms.every(t=>search.includes(t));
+  });
+  const inGroup=(p,key)=>key==='all'||p.groups?.includes(key);
+  const bar=$('#net-scopes');
+  if (bar.dataset.groups!==JSON.stringify(groups)) {
+    bar.dataset.groups=JSON.stringify(groups);
+    bar.innerHTML=groups.map(key=>'<button data-network="'+esc(key)+'">'+esc(key==='all'?'Без вакансии':key)+' <span class="total"></span></button>').join('');
+  }
+  for(const button of bar.querySelectorAll('button')){
+    const key=button.dataset.network;
+    button.setAttribute('aria-pressed',String(networkScope===key));
+    button.querySelector('.total').textContent=base.filter(p=>inGroup(p,key)).length;
+  }
+  const order=Object.keys(personLabels);
+  const rows=base.filter(p=>inGroup(p,networkScope));
+  const sortInvites=(a,b)=>(a.invitationOrder??-1)-(b.invitationOrder??-1);
+  const onlyInvites=rows.every(p=>p.contactStatus==='pending');
+  rows.sort((a,b)=>{
+    const byDate=onlyInvites?sortInvites(a,b):activity(b)[0].localeCompare(activity(a)[0]);
+    if (sort==='company') return (a.company||'￿').localeCompare(b.company||'￿','ru')||a.name.localeCompare(b.name);
+    if (sort==='status') return order.indexOf(a.contactStatus)-order.indexOf(b.contactStatus)||byDate;
+    return sort==='old'?-byDate:byDate;
+  });
+  $('#summary').textContent='Людей без вакансии — '+rows.length;
+  $('#clear').hidden=!(terms.length||state||networkScope!=='all');
+  $('#person-state').closest('label').querySelector('.value').textContent=$('#person-state').selectedOptions[0].textContent;
+  if (!rows.length) {
+    main.innerHTML='<div class="empty"><h2>'+(visibleNetwork.length?'Совпадений нет':'Нет контактов без вакансии')+'</h2>'+
+      (visibleNetwork.length?'<button id="reset">Сбросить фильтры</button>':'')+'</div>';
+  } else if (view==='list' || state || rows.every(p=>p.contactStatus===rows[0].contactStatus)) {
+    main.innerHTML='<div class="'+(view==='list'?'net-list':'net-grid')+'">'+rows.map(networkCard).join('')+'</div>';
+  } else {
+    main.innerHTML='<div class="board net-board">'+networkLanes.map(([key,label,style])=>{
+      const lane=rows.filter(p=>key==='other'?order.indexOf(p.contactStatus)>=3:p.contactStatus===key);
+      if (key==='pending' && sort!=='company') lane.sort((a,b)=>sort==='old'?sortInvites(b,a):sortInvites(a,b));
+      return '<div class="column"><section class="lane" data-stage="'+style+'" data-lane="'+key+'">'+
+        '<h2>'+icon(style)+' '+label+' <span class="count">'+lane.length+'</span></h2><div class="cards">'+
+        (lane.map(networkCard).join('')||'<p class="net-blank">Нет контактов</p>')+'</div></section></div>';
+    }).join('')+'</div>';
+  }
+}
+$('#net-scopes').onclick=e=>{
+  const group=e.target.closest('button')?.dataset.network;
+  if (group) {networkScope=group; render();}
+};
+main.addEventListener('change',e=>{
+  if (!e.target.matches('[data-standalone]')) return;
+  const p=visibleNetwork[Number(e.target.dataset.standalone)];
+  const status=e.target.value;
+  e.target.value=p.contactStatus;
+  if (status!==p.contactStatus) savePerson(p,status);
+});
+async function savePerson(p,status,undo) {
+  if (saving) return;
+  ++serial;
+  $('#toast').hidden=true;
+  lastUndo=undefined;
+  setSaving(true);
+  try {
+    const person={before:JSON.stringify(p)};
+    const data=await request('/move',undo?{person,undo}:{person:{...person,status}});
+    accept(data);
+    error(data.warning || '');
+    const updated=network.find(q=>q.url===p.url && q.name===p.name);
+    if (!queue.length) notice(p.name+' · '+(undo?'Изменение отменено':'Статус сохранён'),
+      data.token && updated ? {standalone:updated,undo:data.token} : undefined);
+  } catch(e) {
+    error(e.message);
+    try {accept(await request('/jobs'));} catch { /* Keep the last confirmed state. */ }
+  } finally {
+    setSaving(false);
+    if (queue.length) flush();
+  }
+}
+
 function messageState(p) {
   return Object.hasOwn(messageLabels,p.message) ? p.message : '';
 }
@@ -376,9 +512,11 @@ function render(keep=false,changed) {
   const contactJob=document.activeElement.closest('[data-id]')?.dataset.id;
   const stage = $('#stage').value;
   const terms = norm($('#search').value.trim()).split(/\s+/).filter(Boolean);
+  const peopleMode=scope==='people';
+  setupMode(peopleMode);
   const matched = jobs.filter(j=>contactFilter(j) && matches(j,terms));
   const filtered = matched.filter(j=>!stage || j.status===stage);
-  const rows = sorted(filtered.filter(scopes[scope][1]));
+  const rows = peopleMode ? [] : sorted(filtered.filter(scopes[scope][1]));
   for (const button of $$('[data-view]')) button.setAttribute('aria-pressed',String(button.dataset.view===view));
   for (const button of $$('[data-scope]')) {
     const key=button.dataset.scope;
@@ -395,7 +533,8 @@ function render(keep=false,changed) {
     control.querySelector('.value').textContent = select.value ? select.selectedOptions[0].textContent : (select.id==='stage'?'Статус':'Контакты');
     control.classList.toggle('filtered',select.id!=='sort' && !!select.value);
   }
-  if (!jobs.length) main.innerHTML = '<div class="empty"><h2>Нет вакансий</h2></div>';
+  if (peopleMode) renderNetwork(terms);
+  else if (!jobs.length) main.innerHTML = '<div class="empty"><h2>Нет вакансий</h2></div>';
   else if (!rows.length) main.innerHTML = '<div class="empty">'+icon('search',28)+'<h2>Совпадений нет</h2><button id="reset">Сбросить фильтры</button></div>';
   else if (view==='board') board(rows,scope!=='all' || !$('#clear').hidden,matched.filter(scopes[scope][1]),changed);
   else list(rows,changed);
@@ -423,7 +562,9 @@ function setScope(value) {
   render();
 }
 function reset(value='all') {
-  $('#search').value = $('#stage').value = $('#contact').value = '';
+  $('#search').value = $('#stage').value = $('#contact').value = $('#person-state').value = '';
+  networkScope='all';
+  if (value==='people' && $('#sort').value==='score') $('#sort').value='recent';
   setScope(value);
 }
 $('#view').onclick = e => {
@@ -441,6 +582,11 @@ $('#scopes').onclick = e => {
   }
 };
 function clearFilters() {
+  if (scope==='people') {
+    reset('people');
+    $('[data-network="all"]').focus();
+    return;
+  }
   reset();
   $('[data-scope="all"]').focus();
 }
@@ -463,7 +609,7 @@ for (const el of $$('.choice select')) el.onchange=()=>render();
 document.addEventListener('keydown',e=>{
   if (editing() || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,select')) return;
   if (e.key==='/') {e.preventDefault(); $('#search').focus();}
-  if (e.key==='Escape') reset();
+  if (e.key==='Escape') reset(scope==='people'?'people':'all');
 });
 function notice(message,undo) {
   clearTimeout(timer);
@@ -480,6 +626,8 @@ function error(text='') {
 }
 function accept(data) {
   confirmedJobs=data.jobs.filter(j=>Object.hasOwn(stages,j.status));
+  network=data.people || [];
+  visibleNetwork=standaloneVisible(network,data.jobs);
   today=data.today;
   showChanges();
 }
@@ -496,7 +644,7 @@ function showChanges(changed) {
     } else if (after) rows[i]=after;
     else rows.splice(i,1);
   }
-  const next=JSON.stringify([today,rows]);
+  const next=JSON.stringify([today,rows,visibleNetwork]);
   if (next!==version) {
     jobs=rows;
     version=next;
@@ -535,6 +683,7 @@ function save(job,change,restore) {
 
 function setSaving(value) {
   saving=value;
+  for (const select of $$('[data-standalone]')) select.disabled=value;
   if (document.body.classList.contains('locked')) return;
   document.body.classList.toggle('saving',value);
   $('#refresh').disabled=value;
@@ -580,11 +729,15 @@ async function flush() {
   }
 }
 window.addEventListener('beforeunload',e=>{
-  if (!queue.length || document.body.classList.contains('locked')) return;
+  if ((!saving && !queue.length) || document.body.classList.contains('locked')) return;
   e.preventDefault();
   e.returnValue=true;
 });
-$('#undo').onclick=()=>lastUndo && save(lastUndo.job,{undo:lastUndo.undo},lastUndo);
+$('#undo').onclick=()=>{
+  if (!lastUndo) return;
+  if (lastUndo.standalone) return savePerson(lastUndo.standalone,undefined,lastUndo.undo);
+  save(lastUndo.job,{undo:lastUndo.undo},lastUndo);
+};
 $('#hide').onclick=()=>$('#toast').hidden=true;
 $('#refresh').onclick=()=>refresh(true);
 
@@ -716,7 +869,7 @@ function endDrag() {
 }
 main.addEventListener('dragstart',e=>{
   const card=e.target.closest('article');
-  if (!card || e.target.closest('a,select,button')) {e.preventDefault();return;}
+  if (!card || scope==='people' || e.target.closest('a,select,button')) {e.preventDefault();return;}
   dragging=jobs.find(j=>j.id===Number(card.dataset.id));
   e.dataTransfer.effectAllowed='move';
   e.dataTransfer.setData('text/plain',String(dragging.id));

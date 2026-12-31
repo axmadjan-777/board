@@ -8,9 +8,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f5f4">
   <title>Вакансии</title>
-  <link rel="stylesheet" href="./board.css?v=b704be253ebd">
-  <link rel="stylesheet" href="./cloud.css?v=b704be253ebd">
-  <script type="module" src="./app.js?v=b704be253ebd"></script>
+  <link rel="stylesheet" href="./board.css?v=23d60111ded8">
+  <link rel="stylesheet" href="./cloud.css?v=23d60111ded8">
+  <script type="module" src="./app.js?v=23d60111ded8"></script>
 </head>
 <body class="locked">
   <a class="skip" href="#vacancies">К вакансиям</a>
@@ -23,7 +23,11 @@
           <rect x="14.4" y="8" width="5.3" height="12" rx="1.55" fill="#95e5c4"/>
           <rect x="21.8" y="8" width="5.3" height="15" rx="1.55" fill="#fff"/>
         </svg>
-        <h1>Вакансии</h1>
+        <h1 class="sr-only">Вакансии</h1>
+        <nav class="boards" aria-label="Доски">
+          <a href="#all" aria-current="page">Вакансии</a>
+          <a href="#people" title="Контакты без привязки к вакансии">Люди</a>
+        </nav>
       </div>
       <div id="view" role="group" aria-label="Вид">
         <button data-view="board" aria-label="Доска" title="Доска"><span data-icon="board"></span><span>Доска</span></button>
@@ -39,8 +43,15 @@
     </div>
     <div class="filters">
       <div id="scopes" role="group" aria-label="Группы вакансий"></div>
+      <div id="net-scopes" role="group" aria-label="Люди без вакансии" hidden>
+        <button data-network="all">Без вакансии <span class="total"></span></button>
+      </div>
       <div class="tools">
         <button id="clear" hidden title="Сбросить фильтры" aria-label="Сбросить фильтры"><span data-icon="close"></span><span>Сбросить</span></button>
+        <label class="choice" title="Статус контакта" hidden>
+          <span data-icon="filter"></span><span class="value">Все статусы</span><span data-icon="chevron"></span>
+          <select id="person-state" aria-label="Статус контакта"><option value="">Все статусы</option></select>
+        </label>
         <label class="choice" title="Отобрать по статусу вакансии">
           <span data-icon="filter"></span><span class="value">Статус</span><span data-icon="chevron"></span>
           <select id="stage" aria-label="Статус вакансии"><option value="">Все статусы</option></select>

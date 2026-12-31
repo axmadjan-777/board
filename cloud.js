@@ -1,4 +1,5 @@
-import { stages, submitted, normalizeReason, withStatus, withContact } from './stages.js?v=b704be253ebd';
+import { stages, submitted, normalizeReason, withStatus, withContact,
+  invitationLabels, standaloneVisible, withStandalone } from './stages.js?v=23d60111ded8';
 
 const owner = 'axmadjan-777';
 const ownerId = 101251032;
@@ -125,6 +126,16 @@ function validateDocument(doc) {
   }
   doc.jobs.forEach(validateJob);
   guard(new Set(doc.jobs.map(j=>j.id)).size === doc.jobs.length);
+  if (doc.people !== undefined) {
+    guard(Array.isArray(doc.people));
+    for (const p of doc.people) {
+      guard(p && typeof p.name === 'string' && p.name.trim() &&
+        typeof p.contactStatus === 'string' && Object.hasOwn(invitationLabels,p.contactStatus) &&
+        [p.company,p.title,p.url,p.note].every(optionalText) &&
+        [p.connectedOn,p.checked].every(v=>v==null || v==='' || isDate(v)) &&
+        (p.excluded==null || typeof p.excluded==='boolean'));
+    }
+  }
   for (const op of doc.pending ?? []) {
     guard(op && typeof op.op === 'string' && isId(op.id) && isStatus(op.to));
   }
@@ -234,8 +245,10 @@ export async function start() {
         <p>В <strong>Only select repositories</strong> выберите только <strong>board-store</strong>. Для <strong>Contents</strong> укажите <strong>Read and write</strong>.</p>
       </div>
     </form>`;
-  gate.querySelector('.brand').append(...Array.from($('header .brand').children,el=>el.cloneNode(true)));
-  gate.querySelector('a').href=issueToken;
+  const heading=document.createElement('h1');
+  heading.textContent=location.hash==='#people'?'Люди':'Вакансии';
+  gate.querySelector('.brand').append($('header .brand svg').cloneNode(true),heading);
+  gate.querySelector('.login-help a').href=issueToken;
   const form = gate.querySelector('form');
   const account = gate.querySelector('#board-account');
   const input = gate.querySelector('#board-key');
@@ -296,14 +309,46 @@ export async function request(path,body,expected) {
   }
 }
 
+// A standalone contact is never a job. Keep the entire jobs array, including
+// any older pending transitions, intact when editing the network.
+async function savePerson(doc,sha,jobs,body,today) {
+  const {person,undo}=body;
+  guard(person && typeof person.before==='string' &&
+    Object.keys(body).every(k=>k==='person' || k==='undo') &&
+    Object.keys(person).every(k=>k==='before' || (!undo && k==='status')) &&
+    (!Object.hasOwn(body,'undo') || (typeof undo==='string' && undo)), 'Проверьте изменение контакта');
+  const people=doc.people ?? [];
+  const index=people.findIndex(p=>JSON.stringify(p)===person.before);
+  let token;
+  if (undo) {
+    guard(undoable && undoable.token===undo && undoable.sha===sha &&
+      undoable.before===person.before && performance.now()<undoable.until &&
+      index>=0 && standaloneVisible(people,jobs).includes(people[index]),
+      'Отмена недоступна. Доска изменилась или время истекло');
+    doc.people=people.with(index,undoable.previous);
+  } else {
+    doc.people=withStandalone(people,jobs,body,today);
+    token=crypto.randomUUID();
+  }
+  doc.updatedAt=new Date().toISOString();
+  validateDocument(doc);
+  const next=await save({doc,sha});
+  undoable=token && {token,sha:next,previous:people[index],before:JSON.stringify(doc.people[index]),
+    until:performance.now()+11000};
+  return {sha:next,token};
+}
+
 async function apply(state,body,prior,seq) {
   const doc={...state.doc};
   let sha=state.sha;
   let map=projection(doc);
   let token;
   const today=moscowDate.format(new Date());
-  if (body) {
-    guard(!doc.conflicts?.length, 'Сначала проверьте конфликты в board.json');
+  if (body) guard(!doc.conflicts?.length, 'Сначала проверьте конфликты в board.json');
+  if (body && Object.hasOwn(body,'person')) {
+    ({sha,token}=await savePerson(doc,sha,[...map.values()],body,today));
+  } else if (body) {
+    guard(isId(body.id),mismatch);
     const job=map.get(body.id);
     let deletedAt;
     if (body.undo) {
@@ -354,5 +399,5 @@ async function apply(state,body,prior,seq) {
     current={doc,sha};
     status(doc);
   }
-  return {today,jobs:[...map.values()],token};
+  return {today,jobs:[...map.values()],people:doc.people ?? [],token};
 }
